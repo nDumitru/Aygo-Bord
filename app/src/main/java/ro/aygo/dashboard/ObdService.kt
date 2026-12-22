@@ -51,6 +51,8 @@ class ObdService : Service() {
     private fun trezeste() { synchronized(somn) { treaz = true; somn.notifyAll() } }
     private fun asteapta(ms: Long) { synchronized(somn) { if (!treaz) somn.wait(ms); treaz = false } }
     private fun jurnal(s: String) = JurnalObd.scrie(this, s)
+    /** Incarcator de priza sau de masina (AC); laptopul (USB) si bateria nu se socotesc. */
+    private fun pePrizaMasinii() = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == BatteryManager.BATTERY_PLUGGED_AC
     private fun faza(f: Faza) { if (viu) Live.faza = f }
 
     private fun ruleaza() {
@@ -79,7 +81,7 @@ class ObdService : Service() {
                 if (viu && Live.faza == Faza.REPAUS) {
                     // in repaus tableta are voie sa doarma; o trezesc priza, Bluetooth-ul sau deschiderea aplicatiei
                     wl?.release(); try { asteapta(3600000L) } finally { if (viu) wl?.acquire() }
-                } else if (viu) asteapta(longArrayOf(3000, 5000, 10000, 20000, 30000, 60000)[minOf(esecuri, 5)])
+                } else if (viu) asteapta(if (esecuri >= 15 && !pePrizaMasinii()) 300000L else longArrayOf(3000, 5000, 10000, 20000, 30000, 60000)[minOf(esecuri, 5)])
             }
         } catch (e: InterruptedException) { } finally { drum.inchide(); leg?.inchide() }
     }
@@ -115,16 +117,21 @@ class ObdService : Service() {
         val rapide = Pid.values().filter { it.ritm == 1 && it.cod in acc }
         var im = 0; var il = 0; var ciclu = 0; var goale = 0
         var tVolt = 0L; var tStare = SystemClock.elapsedRealtime(); var tRitm = tStare; var citiri = 0
+        // PID-urile anuntate dar mute se sar cate 5 minute; turatia si viteza se cer mereu
+        val tacute = Tacute(); var sariteInainte = emptyList<Pid>()
         while (viu) {
             cereri.poll()?.let { it(e) }
             val stinse = st.stinse
-            val medii = Pid.values().filter { it.ritm == 2 && it.cod in acc && it.name !in stinse }
-            val lente = Pid.values().filter { it.ritm == 3 && it.cod in acc && it.name !in stinse }
+            val t0 = SystemClock.elapsedRealtime()
+            val medii = tacute.filtru(Pid.values().filter { it.ritm == 2 && it.cod in acc && it.name !in stinse }, t0)
+            val lente = tacute.filtru(Pid.values().filter { it.ritm == 3 && it.cod in acc && it.name !in stinse }, t0)
             val l = ArrayList(rapide)
             repeat(minOf(if (e.can) 3 else 1, medii.size)) { l.add(medii[im++ % medii.size]) }
             if (lente.isNotEmpty() && (e.can || ciclu % 4 == 0)) l.add(lente[il++ % lente.size])
             val r = e.citeste(l.distinct())
             val t = SystemClock.elapsedRealtime()
+            tacute.noteaza(l.filter { it.ritm != 1 }, r.keys, t)
+            tacute.sarite(t).let { if (it != sariteInainte) { if (it.isNotEmpty()) jurnal("nu raspund, le sar 5 min: ${it.joinToString { p -> p.name }}"); sariteInainte = it } }
             if (r.isEmpty()) { if (++goale >= 4) throw EcuTace("fara date") } else goale = 0
             for ((p, v) in r) {
                 Live.valori[p] = Live.V(v, t)

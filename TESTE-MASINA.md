@@ -70,3 +70,12 @@ Simulatorul arată că aplicația funcționează, **nu** că modulul ZUS e compa
 - Wi-Fi oprit în mijlocul descărcării: apare eroare, fișierul neterminat se șterge, aplicația rămâne cea veche.
 - După actualizare rămân setările, adaptorul ales, favoritele, registrul și egalizatorul.
 - Trei posturi schimbate repede cu ►: interfața nu se blochează; un post care nu răspunde e sărit.
+
+## La drum (după primele probe)
+
+- Drum lung (peste 30 min): fără blocări; în Istoric, distanța și durata se compară cu bordul mașinii.
+- La alimentare: „Am făcut plinul” cu litrii de la pompă. De la al doilea plin, aplicația își corectează singură consumul estimat; se compară bara de combustibil cu acul din bord.
+- Pornire la rece (motorul stat o noapte): temperatura lichidului crește normal, fără avertizare de turație mare la rece decât dacă chiar se turează.
+- Tableta repornită în mașină: bordul se deschide singur și se reconectează.
+- Ștergerea erorilor (doar dacă e nevoie): Diagnoză → scanare, se notează codurile, apoi ștergerea cu parola și confirmarea; o nouă scanare după un drum scurt arată dacă revin.
+- În jurnal (Salvează jurnalul): dacă apare „nu raspund, le sar 5 min”, PID-ul respectiv nu e citit de mașină și poate fi scos de pe bord.

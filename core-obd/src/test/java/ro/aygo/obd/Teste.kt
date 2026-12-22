@@ -80,6 +80,19 @@ fun main() {
     verifica("scanare identificare", fs.trimise.count { it == "1A80" }, 2 * Elm.ADRESE.size)
     verifica("scanare doar permise", fs.trimise.all { Elm.permisa(it) }, true)
     verifica("scanare progres", pas.first(), "motor 2100")
+    // PID-uri care tac: dupa 5 lipsuri la rand se sar 5 minute, apoi se incearca iar; un raspuns sterge tot
+    val tc = Tacute()
+    repeat(4) { tc.noteaza(listOf(Pid.LOAD, Pid.TIMING), setOf(Pid.LOAD), 1000L * it) }
+    verifica("tacut 4 lipsuri", tc.sare(Pid.TIMING, 5000), false)
+    tc.noteaza(listOf(Pid.TIMING), emptySet(), 5000)
+    verifica("tacut 5 lipsuri", tc.sare(Pid.TIMING, 6000), true)
+    verifica("vorbitor nesarit", tc.sare(Pid.LOAD, 6000), false)
+    verifica("tacut dupa 5 min", tc.sare(Pid.TIMING, 5000 + 300001), false)
+    tc.noteaza(listOf(Pid.TIMING), emptySet(), 305002)
+    verifica("tacut iar dupa o lipsa", tc.sare(Pid.TIMING, 305003), true)
+    tc.noteaza(listOf(Pid.TIMING), setOf(Pid.TIMING), 700000)
+    verifica("raspuns sterge", tc.sare(Pid.TIMING, 700001), false)
+    verifica("filtreaza", tc.filtru(listOf(Pid.LOAD, Pid.TIMING), 700001), listOf(Pid.LOAD, Pid.TIMING))
     verifica("adrese scanare", Elm.ADRESE.all { Elm.permisa("ATSH81%02XF1".format(it)) && Elm.permisa("ATIIA%02X".format(it)) }, true)
     // raspunsuri reale de la Toyota Aygo 2006, 20.12.2026
     verifica("info 09", Fisa.masca("490001FC000000", 9), listOf(1, 2, 3, 4, 5, 6))
