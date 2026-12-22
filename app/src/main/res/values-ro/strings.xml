@@ -77,4 +77,14 @@
   <string name="act_sim">Atenție: nu ești pe Wi-Fi, descărcarea consumă date mobile.</string>
   <string name="act_instaleaza">Descarcă și instalează</string>
   <string name="act_eroare">Actualizarea nu s-a făcut: %1$s</string>
+  <string name="comb">COMB</string>
+  <string name="comb_seteaza">atinge</string>
+  <string name="ulei">Schimb de ulei</string>
+  <string name="ulei_gol">Neînregistrat. Apasă aici după schimbul de ulei.</string>
+  <string name="ulei_km">Următorul în ≈ %1$d km sau pe %2$s, ce vine întâi</string>
+  <string name="ulei_data">Următorul pe %1$s (peste %2$d zile). Setează km din bord ca să numere și km.</string>
+  <string name="ulei_info">Intervalul: %1$d km sau 12 luni. Aplicația te anunță cu 500 km sau 14 zile înainte. Km sunt cei estimați din registru, deci verifică și bordul mașinii.</string>
+  <string name="ulei_acum">Am schimbat acum</string>
+  <string name="ulei_interval">Interval</string>
+  <string name="al_benzina">Rezervă: au mai rămas ≈ %1$s L (estimat)</string>
 </resources>

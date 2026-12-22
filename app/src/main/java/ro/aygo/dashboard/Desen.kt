@@ -139,39 +139,44 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
     private val H = 490f
     private val xc = floatArrayOf(352f, 514f); private val lc = 150f; private val hc = 89f; private val pas = 96.7f
     private var volum = -1f
+    /** Centrul cadranelor; in stanga lor sta bara de combustibil. */
+    private val GX = 214f
+    /** Bara de volum: de la 694, lata 206; in dreapta ei butonul EQ. */
+    private val VL = 206f
     override fun onSizeChanged(w: Int, h: Int, a: Int, b: Int) { fix = null }
 
     private fun cadran(c: Canvas, cy: Float, max: Int, din: Int, rosu: Float, titlu: String) {
-        c.card(12f, cy - 118, 338f, cy + 118)
-        c.scrie(titlu, 26f, cy - 90, 17f, Cul.TEXT, bold = true)
-        val R = 106f; val y = cy + 18; r.set(175 - R, y - R, 175 + R, y + R)
+        c.card(88f, cy - 118, 340f, cy + 118)
+        c.scrie(titlu, 100f, cy - 90, 17f, Cul.TEXT, bold = true)
+        val R = 100f; val y = cy + 18; r.set(GX - R, y - R, GX + R, y + R)
         p.style = Paint.Style.STROKE; p.strokeWidth = 9f; p.color = 0xFF2B3545.toInt(); c.drawArc(r, 150f, 240f, false, p)
         if (rosu < 1) { p.color = Cul.ROSU; c.drawArc(r, 150 + 240 * rosu, 240 * (1 - rosu), false, p) }
         p.style = Paint.Style.FILL
         for (i in 0..max step din) {
             val g = Math.toRadians(150 + 240.0 * i / max); val co = Math.cos(g).toFloat(); val si = Math.sin(g).toFloat()
-            p.color = Cul.STINS; p.strokeWidth = 2.5f; c.drawLine(175 + co * 97, y + si * 97, 175 + co * 88, y + si * 88, p)
-            c.scrie("$i", 175 + co * 72, y + si * 74 + 5, 14f, Cul.STINS, al = Paint.Align.CENTER)
+            p.color = Cul.STINS; p.strokeWidth = 2.5f; c.drawLine(GX + co * 91, y + si * 91, GX + co * 82, y + si * 82, p)
+            c.scrie("$i", GX + co * 67, y + si * 69 + 5, 14f, Cul.STINS, al = Paint.Align.CENTER)
         }
     }
     private fun arc(c: Canvas, cy: Float, v: Double?, max: Double, text: String, sub: String, cul: Int) {
-        val R = 106f; val y = cy + 18
+        val R = 100f; val y = cy + 18
         if (v != null) {
-            val g = (240 * (v / max).coerceIn(0.0, 1.0)).toFloat(); r.set(175 - R, y - R, 175 + R, y + R)
+            val g = (240 * (v / max).coerceIn(0.0, 1.0)).toFloat(); r.set(GX - R, y - R, GX + R, y + R)
             p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 9f; p.color = cul; c.drawArc(r, 150f, g, false, p)
             val a = Math.toRadians(150.0 + g); p.strokeWidth = 4f; p.color = Cul.TEXT
-            c.drawLine(175 + (Math.cos(a) * 112).toFloat(), y + (Math.sin(a) * 112).toFloat(), 175 + (Math.cos(a) * 92).toFloat(), y + (Math.sin(a) * 92).toFloat(), p); p.style = Paint.Style.FILL
+            c.drawLine(GX + (Math.cos(a) * 106).toFloat(), y + (Math.sin(a) * 106).toFloat(), GX + (Math.cos(a) * 86).toFloat(), y + (Math.sin(a) * 86).toFloat(), p); p.style = Paint.Style.FILL
         }
-        c.scrie(text, 175f, y + 14, 46f, if (v == null) Cul.STINS else Cul.TEXT, 112f, Paint.Align.CENTER, true)
-        c.scrie(sub, 175f, y + 38, 16f, Cul.STINS, al = Paint.Align.CENTER)
+        c.scrie(text, GX, y + 14, 46f, if (v == null) Cul.STINS else Cul.TEXT, 112f, Paint.Align.CENTER, true)
+        c.scrie(sub, GX, y + 38, 16f, Cul.STINS, al = Paint.Align.CENTER)
     }
     override fun onDraw(c: Canvas) {
         if (width == 0) return
         val f = fix ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { b ->
             fix = b; val x = Canvas(b); x.scale(k, height / H); x.drawColor(Cul.FOND)
             cadran(x, 126f, 8, 1, 0.83f, context.getString(R.string.turatie)); cadran(x, 366f, 180, 20, 2f, context.getString(R.string.viteza))
-            x.card(13f, 455f, 337f, 483f, 0xFF1A2433.toInt(), 0xFF1A2433.toInt(), 8f)
-            x.card(678f, 8f, 1012f, 484f); x.scrie("RADIO ONLINE", 694f, 38f, 16f, Cul.STINS, bold = true)
+            x.card(89f, 455f, 339f, 483f, 0xFF1A2433.toInt(), 0xFF1A2433.toInt(), 8f)
+            x.card(12f, 8f, 80f, 484f)
+            x.card(678f, 8f, 1012f, 484f)
         }
         c.drawBitmap(f, 0f, 0f, null)
         c.save(); c.scale(k, height / H)
@@ -180,12 +185,12 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
         val rpm = Live.v(Pid.RPM, 5000)
         arc(c, 126f, rpm, 8000.0, txt(Pid.RPM), "RPM", if ((rpm ?: 0.0) > 6600) Cul.ROSU else 0xFF5B8DEF.toInt())
         val mm = Live.motor
-        if (mm != null) c.scrie(context.getString(if (mm) R.string.motor_pornit else R.string.motor_oprit) + (if (mm) "  " + Format.minute((android.os.SystemClock.elapsedRealtime() - Live.motorDin) / 1000) else ""), 175f, 231f, 16f, if (mm) Cul.VERDE else Cul.GALBEN, 300f, Paint.Align.CENTER, true)
+        if (mm != null) c.scrie(context.getString(if (mm) R.string.motor_pornit else R.string.motor_oprit) + (if (mm) "  " + Format.minute((android.os.SystemClock.elapsedRealtime() - Live.motorDin) / 1000) else ""), GX, 231f, 16f, if (mm) Cul.VERDE else Cul.GALBEN, 236f, Paint.Align.CENTER, true)
         arc(c, 366f, Live.v(Pid.SPEED, 5000), 180.0, txt(Pid.SPEED), "km/h", Cul.TURC)
         val av = Live.v(Pid.TIMING, 20000)
-        val kb = reg.km; val lb = reg.litri; val tb = reg.trip
-        if (kb != null || lb != null || tb != null) c.scrie(listOfNotNull(lb?.let { "⛽≈${Format.nr(it, 0)} L" }, tb?.let { "TRIP ${Format.nr(it, 1)}" }, kb?.let { "≈${it.toLong()} km" }).joinToString("  ·  "), 175f, 475f, 16f, if (lb != null && lb < 5) Cul.GALBEN else Cul.TEXT, 300f, Paint.Align.CENTER, true)
-        else c.scrie(context.getString(R.string.avans) + ":  " + (if (av == null) "—" else Format.nr(av, 1) + "° BTDC"), 175f, 474f, 14f, if (av == null) Cul.STINS else Cul.TEXT, 300f, Paint.Align.CENTER)
+        val kb = reg.km
+        c.scrie(context.getString(R.string.avans) + ": " + (if (av == null) "—" else Format.nr(av, 1) + "° BTDC") + (kb?.let { "  ·  ≈${it.toLong()} km" } ?: ""), GX, 474f, 14f, if (av == null) Cul.STINS else Cul.TEXT, 240f, Paint.Align.CENTER)
+        combustibil(c, reg.litri)
         val cas = st.casute
         for (i in 0..9) {
             val x = xc[i % 2]; val y = 8 + (i / 2) * pas + 0f; val n = cas[i]
@@ -207,6 +212,8 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
         }
         // radio
         val s = Radio.stare(context)
+        val wt = c.scrie("RADIO ONLINE", 694f, 38f, 16f, Cul.STINS, bold = true)
+        if (s.canta) c.scrie("•  LIVE", 694f + wt + 8, 38f, 16f, Cul.ROSU, bold = true)
         c.icon(if (s.favorit) R.drawable.ic_stea else R.drawable.ic_stea_gol, 984f, 34f, 30f, if (s.favorit) Cul.GALBEN else Cul.STINS)
         c.card(807f, 58f, 883f, 130f, if (s.canta) 0xFF12313A.toInt() else 0xFF1A212D.toInt(), if (s.canta) Cul.TURC else Cul.MARG, 14f)
         val sig = ro.radiovintage.Embleme.pentru(context, s.url, s.canta)
@@ -222,16 +229,34 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
         for (i in 0..2) { val x = 692f + i * 103; c.card(x, 248f, x + 98, 322f, if (i == 1 && s.pornit) 0xFF123248.toInt() else 0xFF1C2432.toInt(), if (i == 1 && s.pornit) Cul.ALB else Cul.MARG); c.icon(if (i == 0) R.drawable.ic_inapoi else if (i == 2) R.drawable.ic_inainte else if (s.pornit) R.drawable.ic_pauza else R.drawable.ic_canta, x + 49, 277f, 38f, Cul.TEXT); c.scrie(context.getString(if (i == 0) R.string.t_inapoi else if (i == 2) R.string.t_inainte else if (s.pornit) R.string.t_pauza else R.string.t_canta), x + 49, 314f, 13f, Cul.STINS, al = Paint.Align.CENTER) }
         val v = if (volum >= 0) volum else Radio.volum(context)
         c.scrie("VOL  ${Math.round(v * 100)}%", 694f, 364f, 17f, Cul.TEXT, bold = true)
-        // egalizatorul, langa volum: arata presetarea aleasa; aprins cand nu e Normal
+        // egalizatorul, in dreapta volumului: arata presetarea aleasa; aprins cand nu e Normal
         ro.radiovintage.Egalizator.pregateste(context); val eq = ro.radiovintage.Egalizator.ales()
-        c.card(866f, 337f, 996f, 371f, if (eq != 0) 0xFF12313A.toInt() else 0xFF1C2432.toInt(), if (eq != 0) Cul.TURC else Cul.MARG, 10f)
-        c.scrie("EQ · " + context.getString(EQ_NUME[eq.coerceIn(0, 4)]), 931f, 360f, 15f, if (eq != 0) Cul.TURC else Cul.TEXT, 122f, Paint.Align.CENTER, true)
-        p.color = 0xFF2B3545.toInt(); r.set(694f, 386f, 996f, 396f); c.drawRoundRect(r, 5f, 5f, p); p.color = Cul.ALB; r.right = 694 + 302 * v; c.drawRoundRect(r, 5f, 5f, p)
-        p.color = Cul.TEXT; c.drawCircle(694 + 302 * v, 391f, 13f, p)
+        c.card(916f, 338f, 996f, 414f, if (eq != 0) 0xFF12313A.toInt() else 0xFF1C2432.toInt(), if (eq != 0) Cul.TURC else Cul.MARG, 10f)
+        c.scrie("EQ", 956f, 372f, 22f, if (eq != 0) Cul.TURC else Cul.TEXT, 76f, Paint.Align.CENTER, true)
+        c.scrie(context.getString(EQ_NUME[eq.coerceIn(0, 4)]), 956f, 398f, 13f, if (eq != 0) Cul.TURC else Cul.STINS, 74f, Paint.Align.CENTER)
+        p.color = 0xFF2B3545.toInt(); r.set(694f, 386f, 694 + VL, 396f); c.drawRoundRect(r, 5f, 5f, p); p.color = Cul.ALB; r.right = 694 + VL * v; c.drawRoundRect(r, 5f, 5f, p)
+        p.color = Cul.TEXT; c.drawCircle(694 + VL * v, 391f, 13f, p)
         p.color = Cul.MARG; c.drawRect(694f, 426f, 996f, 427f, p)
         c.scrie(if (Radio.preaGreu(context)) context.getString(R.string.prea_greu, s.rezerva) else if (s.pornit) context.getString(R.string.rezerva, s.rezerva, Radio.luna(context) / 1000000) else context.getString(R.string.radio_oprit), 845f, 460f, 16f, Cul.STINS, 300f, Paint.Align.CENTER)
-        if (!activ) { c.card(30f, 449f, 320f, 481f, 0xFF1C2432.toInt(), Cul.GALBEN); c.scrie(mesajFaza(context), 175f, 471f, 16f, Cul.TEXT, 255f, Paint.Align.CENTER) }
+        if (!activ) { c.card(96f, 449f, 332f, 481f, 0xFF1C2432.toInt(), Cul.GALBEN); c.scrie(mesajFaza(context), GX, 471f, 16f, Cul.TEXT, 222f, Paint.Align.CENTER) }
         c.restore()
+    }
+    /** Bara verticala F-E. Benzina nu vine prin OBD la Aygo 2006: nivelul e estimat din registrul de alimentari si consum, scris cu "≈". */
+    private fun combustibil(c: Canvas, litri: Double?) {
+        val f = litri?.let { (it / Registru.REZERVOR).coerceIn(0.0, 1.0) }
+        c.scrie(context.getString(R.string.comb), 46f, 32f, 13f, Cul.STINS, 64f, Paint.Align.CENTER, true)
+        c.scrie("⛽", 46f, 60f, 20f, Cul.TEXT, al = Paint.Align.CENTER)
+        val jos = f != null && litri < 5
+        c.scrie(if (f == null) "—" else "${Math.round(f * 100)}%", 46f, 88f, 18f, if (f == null) Cul.STINS else if (jos) Cul.GALBEN else Cul.TEXT, 64f, Paint.Align.CENTER, true)
+        c.scrie(if (litri == null) context.getString(R.string.comb_seteaza) else "≈${Format.nr(litri, 0)} L", 46f, 106f, 12f, Cul.STINS, 64f, Paint.Align.CENTER)
+        val n = 16; val sus = 120f; val pasS = (470f - sus) / n; val pline = if (f == null) 0 else Math.round(f * n).toInt()
+        for (i in 0 until n) {
+            val y2 = 470f - i * pasS; val y1 = y2 - pasS + 5
+            val plin = i < pline
+            val cul = if (!plin) 0xFF1F2A3A.toInt() else if (pline <= 3) Cul.GALBEN else 0xFF3B9EF0.toInt()
+            p.color = cul; r.set(42f, y1, 70f, y2); c.drawRoundRect(r, 3f, 3f, p)
+        }
+        for ((t, k) in listOf("F" to 1f, "¾" to 0.75f, "½" to 0.5f, "¼" to 0.25f, "E" to 0f)) c.scrie(t, 28f, 470f - (470f - sus) * k + (if (k == 1f) 12f else if (k == 0f) -4f else 5f), 12f, Cul.STINS, al = Paint.Align.CENTER)
     }
     private fun erori(c: Canvas, x: Float, y: Float, activ: Boolean) {
         val n = if (!activ || Live.scanat == 0L || Live.memorate == null) null else (Live.memorate.orEmpty() + Live.asteptare.orEmpty() + Live.permanente.orEmpty()).distinct().size
@@ -245,14 +270,15 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val x = e.x / k; val y = e.y * H / height
         when (e.action) {
-            MotionEvent.ACTION_DOWN -> { jos = e.eventTime; xj = x; yj = y; if (x > 680 && y in 366f..416f) volum = ((x - 694) / 302).coerceIn(0f, 1f) }
-            MotionEvent.ACTION_MOVE -> if (volum >= 0) { volum = ((x - 694) / 302).coerceIn(0f, 1f); Radio.volum(context, volum) }
+            MotionEvent.ACTION_DOWN -> { jos = e.eventTime; xj = x; yj = y; if (x in 680f..908f && y in 366f..416f) volum = ((x - 694) / VL).coerceIn(0f, 1f) }
+            MotionEvent.ACTION_MOVE -> if (volum >= 0) { volum = ((x - 694) / VL).coerceIn(0f, 1f); Radio.volum(context, volum) }
             MotionEvent.ACTION_CANCEL -> volum = -1f
             MotionEvent.ACTION_UP -> if (volum >= 0) { Radio.volum(context, volum); volum = -1f } else if (Math.abs(x - xj) < 20 && Math.abs(y - yj) < 20) when {
                 x > 678 && y in 244f..326f -> when (((x - 690) / 103).toInt()) { 0 -> Radio.sari(context, -1); 1 -> Radio.comuta(context); else -> Radio.sari(context, 1) }
                 x < 340 && y > 440 -> dialogRegistru(context) { invalidate() }
                 x > 950 && y < 62 -> Radio.comutaFavorit(context)
-                x > 856 && y in 330f..365f -> dialogEgalizator(context)
+                x > 910 && y in 330f..420f -> dialogEgalizator(context)
+                x < 84 -> dialogRegistru(context) { invalidate() }
                 x > 678 && y < 240 -> laRadio()
                 x in 350f..668f && e.eventTime - jos > 500 -> alegeCasuta((((y - 8) / pas).toInt() * 2 + if (x > 508) 1 else 0).coerceIn(0, 9))
                 x in 350f..668f && st.casute[(((y - 8) / pas).toInt() * 2 + if (x > 508) 1 else 0).coerceIn(0, 9)] == "dtc" -> laErori()

@@ -176,6 +176,7 @@ class ObdService : Service() {
 
     // ---- alerte ----
     private val spuse = HashMap<String, Long>()
+    private val registru by lazy { Registru(this) }
     private var voltRau = 0L
     private var ultimaAlerta = 0L
     private fun alerte() {
@@ -185,11 +186,14 @@ class ObdService : Service() {
         if (v != null && rpm != null && rpm > 1200 && (v < 13.0 || v > 15.2)) { if (voltRau == 0L) voltRau = t; if (t - voltRau > 15000) alerta("volt", text.getString(R.string.al_volt, Format.nr(v, 1))) } else voltRau = 0
         val apa = Live.v(Pid.COOLANT)
         if (rpm != null && apa != null && rpm > 3500 && apa < 50) { if (rece == 0L) rece = t; if (t - rece > 3000) alerta("rece", text.getString(R.string.al_rece, apa.toInt())) } else rece = 0
+        // rezerva si uleiul: estimate, deci se spun rar
+        registru.litri?.let { if (it < 5) alerta("benzina", text.getString(R.string.al_benzina, Format.nr(it, 0)), 1200000) }
+        if (registru.uleiAproape()) alerta("ulei", text.getString(R.string.ulei) + ": " + textUlei(text, registru), 4 * 3600000L)
         if (Live.alerta != null && t - ultimaAlerta > 12000) Live.alerta = null
     }
-    private fun alerta(ce: String, mesaj: String) {
+    private fun alerta(ce: String, mesaj: String, pauza: Long = 300000) {
         val t = SystemClock.elapsedRealtime()
-        spuse[ce]?.let { if (t - it < 300000) return }
+        spuse[ce]?.let { if (t - it < pauza) return }
         spuse[ce] = t; ultimaAlerta = t; Live.alerta = mesaj; jurnal("ALERTA $mesaj")
         if (st.sunet) try {
             val g = ToneGenerator(AudioManager.STREAM_MUSIC, 85)

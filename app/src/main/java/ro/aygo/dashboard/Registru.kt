@@ -30,7 +30,32 @@ class Registru(c: Context) {
         if (pusi != null && p.getBoolean("aFostPlin", false) && calc > 5 && pusi / calc in 0.5..2.0) pune("factor" to pusi / calc)
         pune("litri" to REZERVOR, "dePlin" to 0.0, "trip" to 0.0); p.edit().putBoolean("aFostPlin", true).apply()
     }
+    // ---- schimbul de ulei: dupa km (daca bordul e setat) si dupa timp, ce vine intai ----
+    val uleiKm: Double? get() = d("uleiKm")
+    val uleiData: Long get() = p.getLong("uleiData", 0L)
+    var uleiInterval: Int get() = p.getInt("uleiInterval", 10000); set(v) { p.edit().putInt("uleiInterval", v).apply() }
+    fun uleiSchimbat() { pune("uleiKm" to km); p.edit().putLong("uleiData", System.currentTimeMillis()).apply() }
+    /** Km ramasi pana la schimb (null daca nu se stie) */
+    fun uleiKmRamasi(): Double? { val a = km ?: return null; val b = uleiKm ?: return null; return b + uleiInterval - a }
+    /** Zile ramase pana la schimb, la 12 luni dupa ultimul; null daca nu a fost inregistrat. */
+    fun uleiZileRamase(acum: Long = System.currentTimeMillis()): Int? = if (uleiData == 0L) null else ((uleiData + 365L * 86400000L - acum) / 86400000L).toInt()
+    /** Aproape de schimb: sub 500 km sau sub 14 zile. */
+    fun uleiAproape() = (uleiKmRamasi()?.let { it <= 500 } ?: false) || (uleiZileRamase()?.let { it <= 14 } ?: false)
     fun scrieLitri(v: Double) { pune("litri" to v.coerceIn(0.0, REZERVOR)); p.edit().putBoolean("aFostPlin", false).apply() }
+}
+
+fun textUlei(c: Context, r: Registru): String {
+    if (r.uleiData == 0L) return c.getString(R.string.ulei_gol)
+    val km = r.uleiKmRamasi(); val z = r.uleiZileRamase() ?: 0
+    val data = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.ROOT).format(java.util.Date(r.uleiData + 365L * 86400000L))
+    return if (km != null) c.getString(R.string.ulei_km, km.toLong(), data) else c.getString(R.string.ulei_data, data, z)
+}
+fun dialogUlei(c: Context, gata: () -> Unit) {
+    val r = Registru(c); val iv = listOf(5000, 7500, 10000, 15000)
+    AlertDialog.Builder(c).setTitle(R.string.ulei).setMessage(textUlei(c, r) + "\n\n" + c.getString(R.string.ulei_info, r.uleiInterval))
+        .setPositiveButton(R.string.ulei_acum) { _, _ -> r.uleiSchimbat(); gata() }
+        .setNeutralButton(R.string.ulei_interval) { _, _ -> AlertDialog.Builder(c).setTitle(R.string.ulei_interval).setSingleChoiceItems(iv.map { "$it km" }.toTypedArray(), iv.indexOf(r.uleiInterval)) { d, i -> r.uleiInterval = iv[i]; d.dismiss(); gata() }.show() }
+        .setNegativeButton(R.string.nu, null).show()
 }
 
 fun dialogRegistru(c: Context, gata: () -> Unit) {

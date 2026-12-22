@@ -78,4 +78,14 @@
   <string name="act_sim">Note: not on Wi-Fi, the download uses mobile data.</string>
   <string name="act_instaleaza">Download and install</string>
   <string name="act_eroare">The update was not done: %1$s</string>
+  <string name="comb">FUEL</string>
+  <string name="comb_seteaza">tap</string>
+  <string name="ulei">Oil change</string>
+  <string name="ulei_gol">Not recorded. Tap here after an oil change.</string>
+  <string name="ulei_km">Next in ≈ %1$d km or on %2$s, whichever comes first</string>
+  <string name="ulei_data">Next on %1$s (in %2$d days). Set the odometer to count km too.</string>
+  <string name="ulei_info">Interval: %1$d km or 12 months. The app warns 500 km or 14 days before. Km are estimated from the log, so check the car\'s odometer too.</string>
+  <string name="ulei_acum">Changed it now</string>
+  <string name="ulei_interval">Interval</string>
+  <string name="al_benzina">Low fuel: ≈ %1$s L left (estimated)</string>
 </resources>
