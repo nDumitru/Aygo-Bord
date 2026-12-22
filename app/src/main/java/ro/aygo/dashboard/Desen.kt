@@ -222,6 +222,10 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
         for (i in 0..2) { val x = 692f + i * 103; c.card(x, 248f, x + 98, 322f, if (i == 1 && s.pornit) 0xFF123248.toInt() else 0xFF1C2432.toInt(), if (i == 1 && s.pornit) Cul.ALB else Cul.MARG); c.icon(if (i == 0) R.drawable.ic_inapoi else if (i == 2) R.drawable.ic_inainte else if (s.pornit) R.drawable.ic_pauza else R.drawable.ic_canta, x + 49, 277f, 38f, Cul.TEXT); c.scrie(context.getString(if (i == 0) R.string.t_inapoi else if (i == 2) R.string.t_inainte else if (s.pornit) R.string.t_pauza else R.string.t_canta), x + 49, 314f, 13f, Cul.STINS, al = Paint.Align.CENTER) }
         val v = if (volum >= 0) volum else Radio.volum(context)
         c.scrie("VOL  ${Math.round(v * 100)}%", 694f, 364f, 17f, Cul.TEXT, bold = true)
+        // egalizatorul, langa volum: arata presetarea aleasa; aprins cand nu e Normal
+        ro.radiovintage.Egalizator.pregateste(context); val eq = ro.radiovintage.Egalizator.ales()
+        c.card(866f, 337f, 996f, 371f, if (eq != 0) 0xFF12313A.toInt() else 0xFF1C2432.toInt(), if (eq != 0) Cul.TURC else Cul.MARG, 10f)
+        c.scrie("EQ · " + context.getString(EQ_NUME[eq.coerceIn(0, 4)]), 931f, 360f, 15f, if (eq != 0) Cul.TURC else Cul.TEXT, 122f, Paint.Align.CENTER, true)
         p.color = 0xFF2B3545.toInt(); r.set(694f, 386f, 996f, 396f); c.drawRoundRect(r, 5f, 5f, p); p.color = Cul.ALB; r.right = 694 + 302 * v; c.drawRoundRect(r, 5f, 5f, p)
         p.color = Cul.TEXT; c.drawCircle(694 + 302 * v, 391f, 13f, p)
         p.color = Cul.MARG; c.drawRect(694f, 426f, 996f, 427f, p)
@@ -248,6 +252,7 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
                 x > 678 && y in 244f..326f -> when (((x - 690) / 103).toInt()) { 0 -> Radio.sari(context, -1); 1 -> Radio.comuta(context); else -> Radio.sari(context, 1) }
                 x < 340 && y > 440 -> dialogRegistru(context) { invalidate() }
                 x > 950 && y < 62 -> Radio.comutaFavorit(context)
+                x > 856 && y in 330f..365f -> dialogEgalizator(context)
                 x > 678 && y < 240 -> laRadio()
                 x in 350f..668f && e.eventTime - jos > 500 -> alegeCasuta((((y - 8) / pas).toInt() * 2 + if (x > 508) 1 else 0).coerceIn(0, 9))
                 x in 350f..668f && st.casute[(((y - 8) / pas).toInt() * 2 + if (x > 508) 1 else 0).coerceIn(0, 9)] == "dtc" -> laErori()

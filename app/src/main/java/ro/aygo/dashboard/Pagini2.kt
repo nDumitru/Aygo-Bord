@@ -13,7 +13,6 @@ import android.widget.*
 import ro.aygo.date.Baza
 import ro.aygo.obd.Adaptor
 import ro.aygo.obd.Pid
-import ro.radiovintage.Egalizator as E
 import ro.radiovintage.Post
 import ro.radiovintage.Radio
 import java.io.File
@@ -37,7 +36,7 @@ class PaginaRadio(private val a: Activity) : Pagina(a) {
         st.addView(lista(adC).apply { setOnItemClickListener { _, _, i, _ -> if (categorii[i].second < 0) { fav = true } else { fav = false; cat = categorii[i].first }; golCautare(); arata() } }, LayoutParams(-1, 0, 1f))
         val dr = coloana(1f)
         dr.addView(acum)
-        dr.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; addView(cauta, LayoutParams(0, -2, 1f)); addView(a.buton("EQ") { egalizator() }, LayoutParams(a.ui(64), a.ui(50)).apply { rightMargin = a.ui(6) }); addView(a.buton(s(R.string.adauga_url)) { adauga() }, LayoutParams(a.ui(76), a.ui(50))); addView(bAct, LayoutParams(a.ui(128), a.ui(50)).apply { leftMargin = a.ui(6) }) })
+        dr.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; addView(cauta, LayoutParams(0, -2, 1f)); addView(a.buton("EQ") { dialogEgalizator(a) }, LayoutParams(a.ui(64), a.ui(50)).apply { rightMargin = a.ui(6) }); addView(a.buton(s(R.string.adauga_url)) { adauga() }, LayoutParams(a.ui(76), a.ui(50))); addView(bAct, LayoutParams(a.ui(128), a.ui(50)).apply { leftMargin = a.ui(6) }) })
         dr.addView(lista(adP).apply {
             setOnItemClickListener { _, _, i, _ -> val p = posturi[i]; Radio.retine(a, tara, if (cauta.text.isNotBlank()) null else cat, regiuni, fav && cauta.text.isBlank(), p); Radio.canta(a, p); ascunde() }
             setOnItemLongClickListener { _, _, i, _ ->
@@ -78,38 +77,6 @@ class PaginaRadio(private val a: Activity) : Pagina(a) {
             Baza.ia(a).scriePost(n.text.toString().trim().replace('\t', ' ').ifEmpty { y.host!! }, x); Radio.reincarca()
             tara = 0; regiuni = false; fav = false; cat = Radio.ALE_MELE; categoriile()
         }.show()
-    }
-    /** Presetari si benzi; se aud imediat si se tin minte pentru postul care canta. */
-    private fun egalizator() {
-        E.pregateste(a)
-        if (!E.disponibil()) { spune(s(R.string.eq_lipsa)); return }
-        val f = E.frecvente(); val pl = E.plaja(); val lo = pl[0] / 100; val hi = pl[1] / 100
-        val corp = LinearLayout(a).apply { orientation = VERTICAL; setPadding(a.ui(20), a.ui(8), a.ui(20), 0) }
-        val nume = listOf(R.string.eq_normal, R.string.eq_voce, R.string.eq_bas, R.string.eq_inalte, R.string.eq_personal).map { s(it) }
-        val bare = ArrayList<SeekBar>(); val val_ = ArrayList<TextView>()
-        lateinit var butoane: List<TextView>
-        fun db(x: Int) = (if (x > 0) "+" else "") + x + " dB"
-        fun improspateaza() {
-            val p = E.ales(); butoane.forEachIndexed { i, b -> b.setTextColor(if (i == p) Cul.TURC else Cul.TEXT) }
-            val v = E.personal(f.size); val per = p == E.PERSONAL
-            bare.forEachIndexed { i, b -> val x = (if (per) v[i] else E.nivel(p, f[i])) / 100; b.alpha = if (per) 1f else 0.5f; b.progress = x - lo; val_[i].text = db(x) }
-        }
-        butoane = nume.mapIndexed { i, n -> a.buton(n) { E.alege(i); improspateaza() } }
-        corp.addView(a.rand(*butoane.toTypedArray(), spatiu = 4))
-        for ((i, hz) in f.withIndex()) {
-            val et = a.text(if (hz >= 1000) "${Format.nr(hz / 1000.0, if (hz % 1000 == 0) 0 else 1)} kHz" else "$hz Hz", 16)
-            val vt = a.text("", 16, Cul.STINS)
-            val sb = SeekBar(a).apply { max = hi - lo; setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(b: SeekBar, x: Int, deLaUtilizator: Boolean) { if (deLaUtilizator) { E.personal(i, (x + lo) * 100); improspateaza() } }
-                override fun onStartTrackingTouch(b: SeekBar) {}
-                override fun onStopTrackingTouch(b: SeekBar) {}
-            }) }
-            bare.add(sb); val_.add(vt)
-            corp.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; addView(et, LayoutParams(a.ui(90), -2)); addView(sb, LayoutParams(0, a.ui(48), 1f)); addView(vt, LayoutParams(a.ui(80), -2)) })
-        }
-        corp.addView(a.text(s(R.string.eq_info), 14, Cul.STINS).apply { setPadding(0, a.ui(8), 0, 0) })
-        improspateaza()
-        AlertDialog.Builder(a).setTitle(R.string.eq_titlu).setView(ScrollView(a).apply { addView(corp) }).setPositiveButton(R.string.da, null).show()
     }
     private fun actualizeaza() {
         if (Radio.actualizeaza) { Radio.opresteActualizarea(); bAct.text = s(R.string.actualizeaza); return }

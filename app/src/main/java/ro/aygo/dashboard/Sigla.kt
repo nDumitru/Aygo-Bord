@@ -40,6 +40,8 @@ class Sigla : Activity() {
         @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ascundeBare()
         Thread { Radio.incarca(applicationContext) }.start()
+        // cat ruleaza sigla (2,5 s), adaptorul OBD incepe deja legatura; bordul apare dupa sigla, gata sau nu
+        if (Setari(this).adaptor != null) ObdService.porneste(this)
         setContentView(Desen(this) { mergi() }.apply { setOnClickListener { mergi() } })
     }
     /** Contactul luat: sigla pe negru, apoi ecranul se stinge. O atingere duce inapoi la bord. */
@@ -77,10 +79,9 @@ class Sigla : Activity() {
         override fun onDraw(c: Canvas) {
             // ceas propriu: animatiile sistemului pot fi scurtate sau oprite din setari
             if (t0 == 0L) t0 = SystemClock.uptimeMillis()
-            // la pornire animatia merge de doua ori mai repede (1,2 s); la oprire ramane cum era
-            val t = (SystemClock.uptimeMillis() - t0) / 1000f * if (oprire) 1f else 2f
+            val t = (SystemClock.uptimeMillis() - t0) / 1000f
             c.drawColor(if (oprire) Color.BLACK else Cul.FOND)
-            val s = minOf(width, height) / 420f; val stins = if (oprire) 1 - lin(t, 4f, 5f) else 1 - lin(t, 2.1f, 2.35f)
+            val s = minOf(width, height) / 420f; val stins = if (oprire) 1 - lin(t, 4f, 5f) else 1 - lin(t, 2.2f, 2.45f)
             c.save(); c.translate(width / 2f, height / 2f - 35 * s); c.scale(s, s)
             p.style = Paint.Style.STROKE; p.strokeWidth = 17f; p.strokeCap = Paint.Cap.BUTT
             for ((i, e) in elipse.withIndex()) {
@@ -100,7 +101,7 @@ class Sigla : Activity() {
             p.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); p.textSize = 40f; p.letterSpacing = 0.22f; p.color = 0xFFF1F5F9.toInt(); p.alpha = (255 * a).toInt(); c.drawText("TOYOTA", 4f, 160f, p)
             p.typeface = Typeface.DEFAULT; p.textSize = 18f; p.letterSpacing = 0.35f; p.color = Cul.ALB; p.alpha = (255 * a).toInt(); c.drawText("AYGO", 3f, 190f, p)
             c.restore()
-            if (t < if (oprire) 5.1f else 2.4f) postInvalidateOnAnimation() else post(sfarsit)
+            if (t < if (oprire) 5.1f else 2.5f) postInvalidateOnAnimation() else post(sfarsit)
         }
     }
     companion object {
