@@ -55,6 +55,9 @@ class ObdService : Service() {
 
     private fun ruleaza() {
         var esecuri = 0
+        // un serviciu repornit repede (contact luat si pus) nu are voie sa vorbeasca cu adaptorul in acelasi timp cu cel vechi
+        firVechi?.takeIf { it !== Thread.currentThread() }?.let { v -> if (v.isAlive) { jurnal("astept bucla OBD veche"); v.join(5000); if (v.isAlive) jurnal("bucla OBD veche inca ruleaza") } }
+        firVechi = Thread.currentThread()
         try {
             baza.curata()
             while (viu) {
@@ -199,7 +202,7 @@ class ObdService : Service() {
             val g = ToneGenerator(AudioManager.STREAM_MUSIC, 85)
             g.startTone(ToneGenerator.TONE_PROP_BEEP2, 600)
             Handler(Looper.getMainLooper()).postDelayed({ g.release() }, 1000)
-        } catch (e: RuntimeException) { }
+        } catch (e: RuntimeException) { jurnal("sunetul de alerta nu a pornit: $e") }
     }
 
     // ---- drumul curent ----
@@ -292,6 +295,8 @@ class ObdService : Service() {
         }
         /** Scanarea modulelor, numai citire, cu masina pe loc. Rezultatul complet se salveaza in rapoarte. */
         @Volatile var scanareActiva = ""
+        /** Firul buclei OBD care ruleaza sau a rulat ultima data. */
+        @Volatile private var firVechi: Thread? = null
         fun scanareModule(gata: (String, java.io.File?) -> Unit): Boolean {
             val s = acum ?: return false; if (Live.faza != Faza.ACTIV || (Live.v(Pid.SPEED) ?: 0.0) > 0 || scanareActiva.isNotEmpty()) return false
             scanareActiva = "…"

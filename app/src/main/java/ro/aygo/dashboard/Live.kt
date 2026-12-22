@@ -73,4 +73,16 @@ object JurnalObd {
         } catch (e: IOException) { }
     }
     @Synchronized fun text() = ultimele.joinToString("\n")
+    /** Copiaza jurnalele (OBD si radio, cu cele vechi) intr-un singur fisier in rapoarte; il intoarce. */
+    @Synchronized fun salveaza(c: Context): File {
+        val d = c.getExternalFilesDir(null); val r = File(d, "rapoarte").apply { mkdirs() }
+        val o = File(r, "jurnal_" + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date()) + ".txt")
+        o.bufferedWriter().use { w ->
+            for (n in listOf("obd-jurnal-vechi.txt", "obd-jurnal.txt", "jurnal-vechi.txt", "jurnal.txt")) {
+                val x = File(d, n); if (!x.exists()) continue
+                w.write("===== $n (${x.length() / 1024} kB) =====\n"); x.bufferedReader().use { it.copyTo(w) }; w.write("\n")
+            }
+        }
+        return o
+    }
 }

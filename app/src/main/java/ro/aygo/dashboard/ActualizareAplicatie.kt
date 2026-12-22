@@ -26,7 +26,8 @@ object ActualizareAplicatie {
     const val PROIECT = "nDumitru/Aygo-Bord"
     private const val API = "https://api.github.com/repos/"
 
-    class Versiune(val nume: String, val note: String, val apk: String, val marime: Long)
+    /** sha256 = amprenta pe care GitHub o da fisierului (litere mici, hex); null daca lipseste. */
+    class Versiune(val nume: String, val note: String, val apk: String, val marime: Long, val sha256: String? = null)
 
     /** Adevarat cat timp o cautare sau o descarcare e in curs. */
     val ocupat = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -66,7 +67,8 @@ object ActualizareAplicatie {
             val a = j.getJSONArray("assets")
             for (i in 0 until a.length()) {
                 val x = a.getJSONObject(i)
-                if (x.getString("name").endsWith(".apk")) return Versiune(j.getString("tag_name").trimStart('v', 'V'), j.optString("body", ""), x.getString("browser_download_url"), x.optLong("size", 0))
+                if (x.getString("name").endsWith(".apk")) return Versiune(j.getString("tag_name").trimStart('v', 'V'), j.optString("body", ""), x.getString("browser_download_url"), x.optLong("size", 0),
+                    x.optString("digest", "").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase())
             }
             return null
         } finally { k.disconnect() }
@@ -76,7 +78,17 @@ object ActualizareAplicatie {
     fun descarca(c: Context, v: Versiune, progres: (Int) -> Unit): File {
         val d = File(c.getExternalFilesDir(null), "actualizare"); d.mkdirs(); d.listFiles()?.forEach { it.delete() }
         val f = File(d, "aygo-${v.nume}.apk")
-        try { return descarcaIn(f, v, progres).also { verifica(c, it) } } catch (e: Exception) { f.delete(); throw e }
+        try {
+            return descarcaIn(f, v, progres).also {
+                if (v.sha256 != null && sha256(it) != v.sha256) throw IOException("amprenta fisierului nu se potriveste cu cea de pe GitHub")
+                verifica(c, it)
+            }
+        } catch (e: Exception) { f.delete(); throw e }
+    }
+    fun sha256(f: File): String {
+        val d = java.security.MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { i -> val b = ByteArray(65536); while (true) { val r = i.read(b); if (r < 0) break; d.update(b, 0, r) } }
+        return d.digest().joinToString("") { "%02x".format(it) }
     }
     private fun descarcaIn(f: File, v: Versiune, progres: (Int) -> Unit): File {
         var k = deschide(v.apk); var salturi = 0

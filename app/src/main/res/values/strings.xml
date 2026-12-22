@@ -90,4 +90,6 @@
   <string name="al_benzina">Low fuel: ≈ %1$s L left (estimated)</string>
   <string name="act_ocupat">An update is already in progress.</string>
   <string name="act_baterie">The tablet battery is below 25%. Plug it in and try again, so the install does not stop halfway.</string>
+  <string name="jurnal_salveaza">Save the log</string>
+  <string name="jurnal_salvat">Saved in reports: %1$s. With the tablet on a computer it is in Android/data/ro.aygo.dashboard/files/rapoarte.</string>
 </resources>

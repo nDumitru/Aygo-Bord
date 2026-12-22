@@ -112,7 +112,8 @@ class PaginaSetari(private val a: MainActivity, private val st: Setari) : Pagina
         val ad = st.adaptor
         rand(s(R.string.s_adaptor), if (ad == null) s(R.string.f_fara) else "${ad.nume} · ${ad.adresa}" + if (Live.elm.isEmpty()) "" else " · ${Live.elm}") { a.cautaAdaptor { arata() } }
         rand(s(R.string.s_reconecteaza), mesajFaza(a)) { ObdService.reconecteaza(a); postDelayed({ arata() }, 2500) }
-        rand(s(R.string.s_jurnal), s(R.string.s_jurnal2)) { AlertDialog.Builder(a).setTitle(R.string.s_jurnal).setMessage(JurnalObd.text().ifEmpty { "—" }).setPositiveButton(R.string.da, null).show() }
+        rand(s(R.string.s_jurnal), s(R.string.s_jurnal2)) { AlertDialog.Builder(a).setTitle(R.string.s_jurnal).setMessage(JurnalObd.text().ifEmpty { "—" }).setPositiveButton(R.string.da, null)
+            .setNeutralButton(R.string.jurnal_salveaza) { _, _ -> fundal({ JurnalObd.salveaza(a) }) { info(s(R.string.jurnal_salveaza), s(R.string.jurnal_salvat, it.name)) } }.show() }
         val ritm = listOf(0, 250, 1000); val rn = listOf(s(R.string.ritm0), s(R.string.ritm1), s(R.string.ritm2))
         rand(s(R.string.s_ritm), rn[ritm.indexOf(st.pauza).coerceAtLeast(0)]) { alege(R.string.s_ritm, rn, ritm.indexOf(st.pauza)) { st.pauza = ritm[it] } }
         val pr = listOf(11.8f, 12.0f, 12.2f, 12.4f)
