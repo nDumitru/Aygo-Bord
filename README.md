@@ -1,4 +1,4 @@
-# AYGO OBD DASHBOARD – AOD-01
+# Aygo Bord (AOD-01)
 
 Aplicație Android nativă pentru Toyota Aygo 1.0 (2006) și tableta AX503: date live, diagnoză, istoric și radio online. Fără cont, abonament sau server. Comunică direct cu adaptorul.
 
