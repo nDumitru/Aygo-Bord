@@ -1,0 +1,321 @@
+package ro.aygo.dashboard
+
+import android.app.*
+import android.bluetooth.BluetoothAdapter
+import android.content.*
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.*
+import ro.aygo.date.Baza
+import ro.aygo.obd.*
+import java.io.IOException
+import java.util.concurrent.LinkedBlockingQueue
+
+/** Tine legatura cu adaptorul, citeste motorul, scrie istoricul. Independent de radio. */
+class ObdService : Service() {
+    private lateinit var st: Setari
+    private lateinit var baza: Baza
+    private val text: Context get() = Setari.inLimba(this) // limba se poate schimba din mers
+    private var fir: Thread? = null
+    @Volatile private var viu = true
+    @Volatile private var leg: Legatura? = null
+    @Volatile private var elm: Elm? = null
+    private var wl: PowerManager.WakeLock? = null
+    private val bt = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { if (i.action == Intent.ACTION_POWER_CONNECTED || i.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) == BluetoothAdapter.STATE_ON) trezeste() }
+    }
+
+    override fun onBind(i: Intent?): IBinder? = null
+    override fun onCreate() {
+        st = Setari(this); baza = Baza.ia(this); acum = this
+        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel("obd", "OBD", NotificationManager.IMPORTANCE_LOW))
+        startForeground(2, Notification.Builder(this, "obd").setSmallIcon(R.drawable.ic_motor).setContentTitle("Aygo OBD").setOngoing(true).setShowWhen(false)
+            .setContentIntent(PendingIntent.getActivity(this, 5, Intent(this, MainActivity::class.java), 0)).build())
+        wl = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aod:obd").apply { setReferenceCounted(false); acquire() }
+        registerReceiver(bt, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED).apply { addAction(Intent.ACTION_POWER_CONNECTED) })
+        fir = Thread({ ruleaza() }, "obd").apply { start() }
+    }
+    override fun onStartCommand(i: Intent?, f: Int, id: Int): Int { trezeste(); return START_STICKY }
+    override fun onDestroy() {
+        viu = false; acum = null; elm?.oprit = true
+        val l = leg; val f = fir
+        Thread { f?.join(1500); f?.interrupt(); l?.inchide() }.start()
+        unregisterReceiver(bt)
+        Live.goleste(); Live.faza = Faza.OPRIT
+        wl?.let { if (it.isHeld) it.release() }
+    }
+
+    private val somn = Object()
+    private var treaz = false
+    private fun trezeste() { synchronized(somn) { treaz = true; somn.notifyAll() } }
+    private fun asteapta(ms: Long) { synchronized(somn) { if (!treaz) somn.wait(ms); treaz = false } }
+    private fun jurnal(s: String) = JurnalObd.scrie(this, s)
+    private fun faza(f: Faza) { if (viu) Live.faza = f }
+
+    private fun ruleaza() {
+        var esecuri = 0
+        try {
+            baza.curata()
+            while (viu) {
+                val a = st.adaptor
+                if (a == null) { faza(Faza.FARA_ADAPTOR); asteapta(60000); continue }
+                faza(Faza.CONECTARE); Live.detaliu = a.nume; JurnalObd.amanuntit = esecuri < 3
+                try {
+                    val (e, l, cale) = Conectare.conecteaza(this, a, st.cale, { if (JurnalObd.amanuntit) jurnal(it) }) { x, y -> elm = x; leg = y; if (!viu) throw IOException("oprit") }
+                    st.cale = cale
+                    Live.elm = e.versiune; jurnal("ADAPTOR OK: ${e.versiune} prin ${l.descriere}")
+                    esecuri = 0
+                    e.protocolStiut = st.p.getString("protocol", "")!!
+                    try { masina(e) } finally { e.incheie() }
+                } catch (e: InterruptedException) { throw e }
+                catch (e: AdaptorNecunoscut) { Live.detaliu = "ELM327?"; faza(Faza.ESEC); jurnal(e.message!!); esecuri += 2 }
+                catch (e: Exception) { if (viu) { if (Live.faza != Faza.REPAUS) { faza(Faza.ESEC); Live.detaliu = e.message ?: "" }; jurnal("legatura: $e"); esecuri++ } }
+                leg?.inchide(); leg = null; elm = null
+                Live.goleste()
+                if (viu && Live.faza == Faza.REPAUS) {
+                    // in repaus tableta are voie sa doarma; o trezesc priza, Bluetooth-ul sau deschiderea aplicatiei
+                    wl?.release(); try { asteapta(3600000L) } finally { if (viu) wl?.acquire() }
+                } else if (viu) asteapta(longArrayOf(3000, 5000, 10000, 20000, 30000, 60000)[minOf(esecuri, 5)])
+            }
+        } catch (e: InterruptedException) { } finally { drum.inchide(); leg?.inchide() }
+    }
+
+    /** Legatura cu adaptorul e buna; asteapta contactul si citeste cat timp raspunde motorul. */
+    private fun masina(e: Elm) {
+        var tacut = SystemClock.elapsedRealtime()
+        while (viu) {
+            Live.volt = e.tensiune()
+            val s = e.ecu()
+            if (s == null) jurnal("motorul tace, ${Live.volt} V")
+            if (s != null) {
+                Live.acceptate = s; Live.protocol = e.protocol; st.p.edit().putString("protocol", e.protocolStiut).apply(); faza(Faza.ACTIV)
+                jurnal("MASINA OK: ${e.protocol}; PID-uri: " + s.joinToString(" ") { "%02X".format(it) })
+                try { citeste(e, s) } catch (x: EcuTace) { jurnal("motorul nu mai raspunde: ${x.message}") }
+                tacut = SystemClock.elapsedRealtime()
+                Live.valori.clear(); Live.stare = null; Live.motor = null
+            }
+            faza(Faza.FARA_CONTACT)
+            // protectia bateriei: cu contactul luat nu tinem adaptorul treaz degeaba
+            if (Live.incarca) tacut = SystemClock.elapsedRealtime()
+            val v = Live.volt; val min = (SystemClock.elapsedRealtime() - tacut) / 60000
+            if (min >= 10 || min >= 1 && v != null && v < st.prag) { faza(Faza.REPAUS); jurnal("repaus, bateria la $v V"); throw IOException("repaus") }
+            drum.verifica()
+            JurnalObd.amanuntit = false
+            asteapta(6000) // linia K cere peste 5 secunde de liniste inainte de o noua incercare
+        }
+    }
+
+    private fun citeste(e: Elm, acc: Set<Int>) {
+        JurnalObd.amanuntit = true
+        scaneaza(e)
+        val rapide = Pid.values().filter { it.ritm == 1 && it.cod in acc }
+        var im = 0; var il = 0; var ciclu = 0; var goale = 0
+        var tVolt = 0L; var tStare = SystemClock.elapsedRealtime(); var tRitm = tStare; var citiri = 0
+        while (viu) {
+            cereri.poll()?.let { it(e) }
+            val stinse = st.stinse
+            val medii = Pid.values().filter { it.ritm == 2 && it.cod in acc && it.name !in stinse }
+            val lente = Pid.values().filter { it.ritm == 3 && it.cod in acc && it.name !in stinse }
+            val l = ArrayList(rapide)
+            repeat(minOf(if (e.can) 3 else 1, medii.size)) { l.add(medii[im++ % medii.size]) }
+            if (lente.isNotEmpty() && (e.can || ciclu % 4 == 0)) l.add(lente[il++ % lente.size])
+            val r = e.citeste(l.distinct())
+            val t = SystemClock.elapsedRealtime()
+            if (r.isEmpty()) { if (++goale >= 4) throw EcuTace("fara date") } else goale = 0
+            for ((p, v) in r) {
+                Live.valori[p] = Live.V(v, t)
+                val x = Live.extreme[p]; Live.extreme[p] = minOf(x?.first ?: v, v) to maxOf(x?.second ?: v, v)
+            }
+            citiri += r.size
+            if (t - tRitm >= 3000) { Live.ritm = citiri * 1000.0 / (t - tRitm); citiri = 0; tRitm = t }
+            motor(e, r[Pid.RPM])
+            if (t - tVolt > 5000) { Live.volt = e.tensiune(); tVolt = t }
+            if (t - tStare > 30000) {
+                tStare = t
+                val x = e.stare(); val y = Live.stare
+                if (x != null) { Live.stare = x; if (y != null && (x.erori != y.erori || x.mil != y.mil)) scaneaza(e) }
+            }
+            drum.proba()
+            alerte()
+            if (++ciclu == 12) JurnalObd.amanuntit = false // de aici in colo doar evenimentele, nu fiecare citire
+            if (st.pauza > 0) Thread.sleep(st.pauza.toLong())
+        }
+    }
+
+    private var rece = 0L
+    /** Motor pornit / oprit, dupa turatie. Cat e oprit urmareste tensiunea, ca sa prinda scaderea de la demaraj. */
+    private var vMin: Double? = null
+    private fun motor(e: Elm, rpm: Double?) {
+        if (rpm == null) return
+        val acum = rpm >= 400 || Live.motor == true && rpm > 0 // sub 400 rpm invarte doar demarorul
+        if (Live.motor != acum) {
+            val inainte = Live.motor
+            Live.motor = acum; Live.motorDin = SystemClock.elapsedRealtime()
+            if (acum && inainte == false) vMin?.let { Live.pornireVolt = it; if (it < 9.6) alerta("demaraj", text.getString(R.string.al_demaraj, Format.nr(it, 1))) }
+            jurnal("motor " + (if (acum) "PORNIT" else "OPRIT") + ", ${rpm.toInt()} rpm, ${Live.volt} V" + if (acum && vMin != null) ", minim la demaraj $vMin V" else "")
+            vMin = null
+        }
+        if (!acum) e.tensiune()?.let { Live.volt = it; vMin = minOf(vMin ?: it, it) }
+    }
+
+    private fun scaneaza(e: Elm) {
+        Live.scaneaza = true
+        try {
+            Live.stare = e.stare()
+            Live.memorate = e.erori(3); Live.asteptare = e.erori(7); Live.permanente = e.erori(0x0A)
+            Live.cadru = if (Live.memorate.isNullOrEmpty()) null else e.inghetat()
+            val t = System.currentTimeMillis()
+            val c = Live.cadru?.let { it.first to it.second.entries.joinToString(" · ") { (p, v) -> p.name + " " + Format.nr(v, p.zecimale) + " " + p.unitate } }
+            val noi = baza.scrieErori("stored", Live.memorate ?: emptyList(), c, t) + baza.scrieErori("pending", Live.asteptare ?: emptyList(), null, t) + baza.scrieErori("permanent", Live.permanente ?: emptyList(), null, t)
+            Live.scanat = t
+            jurnal("scanare: memorate ${Live.memorate}, in asteptare ${Live.asteptare}, permanente ${Live.permanente}, MIL ${Live.stare?.mil}")
+            noi.distinct().firstOrNull()?.let { alerta("dtc$it", it + " · " + Dtc.descriere(it, st.limba == "ro")) }
+        } finally { Live.scaneaza = false }
+    }
+
+    // ---- alerte ----
+    private val spuse = HashMap<String, Long>()
+    private var voltRau = 0L
+    private var ultimaAlerta = 0L
+    private fun alerte() {
+        val t = SystemClock.elapsedRealtime()
+        Live.v(Pid.COOLANT)?.let { if (it >= 108) alerta("cald", text.getString(R.string.al_cald, it.toInt())) }
+        val v = Live.volt; val rpm = Live.v(Pid.RPM)
+        if (v != null && rpm != null && rpm > 1200 && (v < 13.0 || v > 15.2)) { if (voltRau == 0L) voltRau = t; if (t - voltRau > 15000) alerta("volt", text.getString(R.string.al_volt, Format.nr(v, 1))) } else voltRau = 0
+        val apa = Live.v(Pid.COOLANT)
+        if (rpm != null && apa != null && rpm > 3500 && apa < 50) { if (rece == 0L) rece = t; if (t - rece > 3000) alerta("rece", text.getString(R.string.al_rece, apa.toInt())) } else rece = 0
+        if (Live.alerta != null && t - ultimaAlerta > 12000) Live.alerta = null
+    }
+    private fun alerta(ce: String, mesaj: String) {
+        val t = SystemClock.elapsedRealtime()
+        spuse[ce]?.let { if (t - it < 300000) return }
+        spuse[ce] = t; ultimaAlerta = t; Live.alerta = mesaj; jurnal("ALERTA $mesaj")
+        if (st.sunet) try {
+            val g = ToneGenerator(AudioManager.STREAM_MUSIC, 85)
+            g.startTone(ToneGenerator.TONE_PROP_BEEP2, 600)
+            Handler(Looper.getMainLooper()).postDelayed({ g.release() }, 1000)
+        } catch (e: RuntimeException) { }
+    }
+
+    // ---- drumul curent ----
+    private inner class Calator {
+        var id = 0L; var tUltim = 0L; var tMotor = 0L; var tScris = 0L
+        var vUltim = 0.0; var vmax: Double? = null; var srpm = 0.0; var nrpm = 0; var tmax: Double? = null
+        var litri = 0.0; var cuLitri = 0; var fara = 0
+        val lot = ArrayList<Baza.Proba>()
+        private var dkm = 0.0; private var dl = 0.0
+        private val reg by lazy { Registru(this@ObdService) }
+        fun proba() {
+            val t = SystemClock.elapsedRealtime()
+            if (t - tUltim < 1000) return
+            val rpm = Live.v(Pid.RPM, 3000)
+            if (rpm != null && rpm >= 200) tMotor = t else { verifica(); if (id == 0L || rpm == null) return }
+            val ceas = System.currentTimeMillis()
+            if (id == 0L) {
+                id = baza.drumNou(ceas); Live.inceput = ceas; Live.km = 0.0
+                vmax = null; srpm = 0.0; nrpm = 0; tmax = null; litri = 0.0; cuLitri = 0; fara = 0; vUltim = 0.0; tUltim = t
+                Live.extreme.clear(); jurnal("drum nou $id")
+            }
+            val dt = minOf(t - tUltim, 5000L) / 1000.0; tUltim = t
+            val v = Live.v(Pid.SPEED, 4000)
+            if (v != null) { val x = (v + vUltim) / 2 * dt / 3600; Live.km += x; dkm += x; vUltim = v; vmax = maxOf(vmax ?: 0.0, v) } else vUltim = 0.0
+            srpm += rpm; nrpm++
+            Live.v(Pid.COOLANT)?.let { tmax = maxOf(tmax ?: -99.0, it) }
+            val d = debit(rpm); if (d != null) { litri += d * dt; dl += d * dt; cuLitri++ } else fara++
+            val m = HashMap<Pid, Double>()
+            for (p in Pid.values()) Live.v(p, if (p.ritm == 3) 15000 else 5000)?.let { m[p] = it }
+            val x = Baza.Proba(ceas, Live.volt, m); lot.add(x)
+            synchronized(Live.coada) { Live.coada.addLast(x); while (Live.coada.size > 180) Live.coada.removeFirst() }
+            if (t - tScris > 10000) { tScris = t; scrie(ceas) }
+        }
+        /** Litri pe secunda, estimati din aerul consumat; null cand masina nu da destule date. */
+        private fun debit(rpm: Double): Double? {
+            var aer = Live.v(Pid.MAF, 5000)
+            if (aer == null) {
+                val map = Live.v(Pid.MAP, 5000) ?: return null
+                val t = Live.v(Pid.INTAKE, 30000) ?: return null
+                aer = rpm / 120 * 0.998 * 0.80 * map * 28.97 / (8.314 * (t + 273.15)) // g/s, umplere presupusa 80%
+            }
+            return aer / 14.7 * (1 + ((Live.v(Pid.STFT) ?: 0.0) + (Live.v(Pid.LTFT, 30000) ?: 0.0)) / 100) / 745
+        }
+        private fun scrie(ceas: Long) {
+            if (id == 0L || lot.isEmpty()) return
+            baza.scrieProbe(id, lot); lot.clear()
+            reg.adauga(dkm, dl); dkm = 0.0; dl = 0.0
+            baza.scrieDrum(id, ceas, Live.km, vmax, if (nrpm == 0) null else srpm / nrpm, tmax, if (cuLitri > 60 && cuLitri > 9 * fara) litri else null)
+        }
+        /** Motorul oprit de 2 minute: drumul s-a incheiat. O oprire scurta ramane acelasi drum. */
+        fun verifica() { if (id != 0L && SystemClock.elapsedRealtime() - tMotor > 120000) inchide() }
+        fun inchide() {
+            if (id == 0L) return
+            try { scrie(System.currentTimeMillis()) } catch (e: Exception) { jurnal("drum: $e") }
+            jurnal("drum incheiat: ${Format.nr(Live.km, 1)} km"); id = 0; Live.inceput = 0
+        }
+    }
+    private val drum = Calator()
+    private val cereri = LinkedBlockingQueue<(Elm) -> Unit>()
+
+    companion object {
+        @Volatile private var acum: ObdService? = null
+        val pornit get() = acum != null
+        fun porneste(c: Context) { c.startForegroundService(Intent(c, ObdService::class.java)) }
+        fun opreste(c: Context) { c.stopService(Intent(c, ObdService::class.java)) }
+        /** false = nu suntem conectati la motor */
+        fun scaneazaAcum(): Boolean {
+            val s = acum ?: return false; if (Live.faza != Faza.ACTIV) return false
+            Live.scaneaza = true; s.cereri.add { s.scaneaza(it) }; return true
+        }
+        fun raport(gata: (Fisa) -> Unit): Boolean {
+            val s = acum ?: return false; if (Live.faza != Faza.ACTIV) return false
+            Live.scaneaza = true
+            s.cereri.add { e ->
+                s.scaneaza(e); JurnalObd.amanuntit = true
+                val f = try { Live.scaneaza = true; e.fisa(Live.acceptate ?: emptySet()) } finally { JurnalObd.amanuntit = false; Live.scaneaza = false }
+                Handler(Looper.getMainLooper()).post { gata(f) }
+            }
+            return true
+        }
+        fun toyota(gata: (String) -> Unit): Boolean {
+            val s = acum ?: return false; if (Live.faza != Faza.ACTIV || (Live.v(Pid.SPEED) ?: 0.0) > 0) return false
+            s.cereri.add { e ->
+                JurnalObd.amanuntit = true; s.jurnal("--- test Toyota")
+                val l = e.toyota(); s.jurnal("--- gata test Toyota")
+                Handler(Looper.getMainLooper()).post { gata(l.filter { !it.first.contains("AT") }.joinToString("\n") { it.first + "  →  " + it.second }) }
+                throw IOException("repornesc adaptorul dupa testul Toyota")
+            }
+            return true
+        }
+        /** Scanarea modulelor, numai citire, cu masina pe loc. Rezultatul complet se salveaza in rapoarte. */
+        @Volatile var scanareActiva = ""
+        fun scanareModule(gata: (String, java.io.File?) -> Unit): Boolean {
+            val s = acum ?: return false; if (Live.faza != Faza.ACTIV || (Live.v(Pid.SPEED) ?: 0.0) > 0 || scanareActiva.isNotEmpty()) return false
+            scanareActiva = "…"
+            s.cereri.add { e ->
+                JurnalObd.amanuntit = true; s.jurnal("--- scanare module")
+                val l = try { e.scanare { scanareActiva = it } } finally { scanareActiva = ""; s.jurnal("--- gata scanare module") }
+                val text = l.joinToString("\n") { it.first + "  →  " + it.second }
+                val f = try { java.io.File(s.getExternalFilesDir(null), "rapoarte").let { d -> d.mkdirs(); java.io.File(d, "scanare_" + java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date()) + ".txt").apply { writeText(text) } } } catch (x: Exception) { null }
+                // pe ecran doar ce a raspuns cu date (fara NO DATA, erori sau comenzi pentru adaptor)
+                val bune = l.filter { (c, r) -> !c.contains(" AT") && r.isNotBlank() && r != "-" && Raspuns.eroare(r) == null && !r.contains("NO DATA") && !r.contains("ERROR") && !r.contains("UNABLE") && !r.trim().endsWith("?") }
+                Handler(Looper.getMainLooper()).post { gata(bune.joinToString("\n") { it.first + "  →  " + it.second }, f) }
+                throw IOException("repornesc adaptorul dupa scanarea modulelor")
+            }
+            return true
+        }
+        fun motorPornit() = (Live.v(Pid.RPM) ?: 0.0) > 0
+        /** Numai dupa dubla confirmare din ecranul de diagnoza, si numai cu contactul pus si motorul oprit. */
+        fun sterge(gata: (Boolean) -> Unit): Boolean {
+            val s = acum ?: return false; if (Live.faza != Faza.ACTIV || motorPornit()) return false
+            s.cereri.add { e ->
+                val bun = try { e.stergeErorile() } catch (x: IOException) { false }
+                s.jurnal("stergere erori ceruta de utilizator: " + if (bun) "acceptata" else "refuzata")
+                if (bun) s.baza.eroriSterse(System.currentTimeMillis())
+                Thread.sleep(1000); s.scaneaza(e)
+                Handler(Looper.getMainLooper()).post { gata(bun) }
+            }
+            return true
+        }
+        fun reconecteaza(c: Context) { opreste(c); Handler(Looper.getMainLooper()).postDelayed({ porneste(c) }, 1200) }
+    }
+}

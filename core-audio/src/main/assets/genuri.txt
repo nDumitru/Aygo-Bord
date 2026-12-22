@@ -1,0 +1,21 @@
+Hituri	\bhits?\b|top ?40|\bpop\b|contemporary hit|greatest|\bkiss fm|virgin|europa ?fm|radio zu|digi ?fm|pro ?fm|one fm|vibe fm
+Country	\bcountry\b|nashville|bluegrass|americana|outlaw|\bhonky
+Dance	\bdance|house|electro|\bedm\b|techno|trance|\bclub|eurodance|\bdeep\b|minimal|drum and bass|party mix|\bdj\b
+Rock	\brock|metal\b|alternative|indie|guerr?illa
+Manele	manele|manea
+Populară	popular|folclor|etno|\betnic\b|lautar|taraf|romanian folk|\bdoina\b|muzica de petrecere|antena satelor
+Folk	\bfolk\b|singer-songwriter
+Retro	oldies|retro|[6789]0\'?s|\b[789]0\b|disco|goldies|golden|\bgold\b|nostalgia|slagare|decades|classic hits|usoara romaneasca|anilor
+Romantic	romantic|\blove\b|iubire|ballad|balada|relax\b.*magic|magic fm$|soft
+Chill	chill|relax|lounge|ambient|lofi|downtempo|easy\b|sunset
+Jazz și Blues	jazz|blues|soul|funky?\b
+Clasică	classical|opera\b|\bbach\b|radio clasic|orchestral|romania muzical
+Hip-Hop	hip ?-?hop|hiphip|\brap\b|\btrap\b|r ?.?n.?b\b|urban
+Știri și Talk	news|stiri|\btalks?\b|actualitati|cultural|digi24|dezbateri|\brfi\b|europa libera|teatru
+Sport	\bsports?\b|\bespn|talksport|the ticket
+Religios	religi|crestin|cristian|christian|ortodox|orthodox|gospel|church|catoli|catholic|aripi spre cer|trinitas|doxologia|biseri|rve\b|radio maria|predici|worship|filadelfia|holy|catedrala|emanuel
+Copii	\bkids\b|copii|itsy|povesti|children
+Crăciun	colind|xmas|christmas|craciun
+Latino și Țări	latin|reggae|francais|espan|balkan|k pop|italia|chanson
+Maghiare	maghiar|radio m$|erdely|rendez|szek|marosvasarhely|kolozsvar|hung|gyergyo|slager|magyar|margitta|nagyvarad|szepviz|star radio|siculus|remenyseg|ordongos|plusz
+Regionale	local|regional|\d{2,3}[.,]\d|constanta|oltenia|brasov|resita|galati|salaj|turda|deva\b|suceava|iasi|cluj|timis|pitesti|arad\b|neamt|sighet|bacau|targu mures|gherla|bucuresti fm|bistrita|botosani|dej\b

@@ -1,0 +1,76 @@
+package ro.aygo.dashboard
+
+import android.content.Context
+import android.os.SystemClock
+import android.util.Log
+import ro.aygo.date.Baza
+import ro.aygo.obd.Pid
+import ro.aygo.obd.Stare0101
+import java.io.File
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.ArrayDeque
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+enum class Faza { OPRIT, FARA_ADAPTOR, CONECTARE, ESEC, FARA_CONTACT, ACTIV, REPAUS }
+
+/** Ce se stie acum despre masina. Scris de firul OBD, citit de ecran. Nimic nu e inventat: ce lipseste ramane lipsa. */
+object Live {
+    @Volatile var faza = Faza.OPRIT
+    @Volatile var detaliu = ""
+    @Volatile var acceptate: Set<Int>? = null
+    @Volatile var volt: Double? = null
+    @Volatile var stare: Stare0101? = null
+    @Volatile var elm = ""
+    @Volatile var protocol = ""
+    @Volatile var ritm = 0.0 // citiri pe secunda
+    /** null = nescanat sau modul nu e acceptat de masina */
+    @Volatile var memorate: List<String>? = null
+    @Volatile var asteptare: List<String>? = null
+    @Volatile var permanente: List<String>? = null
+    @Volatile var cadru: Pair<String, Map<Pid, Double>>? = null
+    @Volatile var scanat = 0L
+    @Volatile var scaneaza = false
+    @Volatile var alerta: String? = null
+    /** true = merge, false = contact pus si motor oprit, null = nu se stie. Se schimba numai dupa turatia citita. */
+    @Volatile var motor: Boolean? = null
+    @Volatile var motorDin = 0L
+    /** Cea mai mica tensiune vazuta in timpul ultimei porniri. */
+    @Volatile var pornireVolt: Double? = null
+    @Volatile var km = 0.0
+    @Volatile var inceput = 0L
+    class V(val v: Double, val t: Long)
+    val valori = ConcurrentHashMap<Pid, V>()
+    val extreme = ConcurrentHashMap<Pid, Pair<Double, Double>>()
+    /** Ultimele 3 minute, pentru graficul live. */
+    val coada = ArrayDeque<Baza.Proba>()
+
+    fun v(p: Pid, vechime: Long = 12000): Double? = valori[p]?.takeIf { SystemClock.elapsedRealtime() - it.t < vechime }?.v
+    /** true = calculatorul masinii a spus ca nu are acest parametru */
+    fun neacceptat(p: Pid): Boolean = acceptate?.let { p.cod !in it } ?: false
+    /** Calculatorul inca nu raspunde, dar alternatorul incarca: motorul merge sigur. */
+    val incarca: Boolean get() = (volt ?: 0.0) >= 13.4
+    val erori: Int get() = stare?.erori ?: memorate?.size ?: 0
+    fun goleste() { valori.clear(); acceptate = null; volt = null; stare = null; ritm = 0.0; motor = null; alerta = null }
+}
+
+/** Jurnalul legaturii cu adaptorul: files/obd-jurnal.txt */
+object JurnalObd {
+    private var f: File? = null
+    private val z = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT)
+    private val ultimele = ArrayDeque<String>()
+    @Volatile var amanuntit = true
+    @Synchronized fun scrie(c: Context, s: String) {
+        Log.i("AOD", s)
+        val l = z.format(Date()) + "  " + s
+        ultimele.addLast(l); if (ultimele.size > 150) ultimele.removeFirst()
+        try {
+            val x = f ?: File(c.getExternalFilesDir(null), "obd-jurnal.txt").also { f = it }
+            if (x.length() > 600000) { val v = File(x.parentFile, "obd-jurnal-vechi.txt"); v.delete(); x.renameTo(v) }
+            x.appendText(l + "\n")
+        } catch (e: IOException) { }
+    }
+    @Synchronized fun text() = ultimele.joinToString("\n")
+}

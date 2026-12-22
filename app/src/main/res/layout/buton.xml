@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/buton" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center" android:padding="10dp" android:background="@drawable/fond_buton">
+  <ImageView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:scaleType="fitCenter" android:src="@drawable/ic_semn" android:contentDescription="@string/app"/>
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="3" android:orientation="vertical">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="AYGO" android:textSize="38sp" android:textStyle="bold" android:letterSpacing="0.06" android:textColor="#F8FAFC" android:maxLines="1"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="DASHBOARD" android:textSize="20sp" android:letterSpacing="0.14" android:textColor="#38BDF8" android:maxLines="1"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="OBD  ·  RADIO" android:textSize="14sp" android:textColor="#8EA3BF" android:maxLines="1"/>
+  </LinearLayout>
+</LinearLayout>

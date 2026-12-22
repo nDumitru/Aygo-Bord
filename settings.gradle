@@ -1,0 +1,5 @@
+// Neincercat: proiectul se construieste cu construieste.sh
+pluginManagement { repositories { google(); mavenCentral() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'aygo-obd'
+include ':app', ':core-obd', ':core-data', ':core-audio', ':feature-analytics'

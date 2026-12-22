@@ -1,0 +1,129 @@
+package ro.aygo.date
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import ro.aygo.obd.Pid
+import java.io.*
+import java.text.SimpleDateFormat
+import java.util.*
+
+class Drum(val id: Long, val inceput: Long, val sfarsit: Long, val km: Double, val vmax: Double?, val rpm: Double?, val tmax: Double?, val litri: Double?) {
+    val durata get() = (sfarsit - inceput) / 1000
+    val vmed get() = if (durata < 30) null else km / durata * 3600
+}
+class Eroare(val cod: String, val fel: String, val prima: Long, val ultima: Long, val ori: Int, val stearsa: Long, val cadru: String)
+class Serie(val t: LongArray, val v: Array<DoubleArray>) // NaN = lipsa
+
+/** Istoricul: drumuri, masuratori, erori si posturi proprii. Totul ramane pe tableta. */
+class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUME, null, 1) {
+    override fun onConfigure(d: SQLiteDatabase) { d.setForeignKeyConstraintsEnabled(true); d.enableWriteAheadLogging() }
+    override fun onCreate(d: SQLiteDatabase) {
+        d.execSQL("CREATE TABLE trips(id INTEGER PRIMARY KEY, start INTEGER NOT NULL, end INTEGER NOT NULL, km REAL NOT NULL DEFAULT 0, vmax REAL, rpm REAL, tmax REAL, litres REAL)")
+        d.execSQL("CREATE TABLE samples(trip INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, volt REAL, ${Pid.values().joinToString { it.name + " REAL" }})")
+        d.execSQL("CREATE INDEX s1 ON samples(trip, t)")
+        d.execSQL("CREATE TABLE dtc_history(code TEXT NOT NULL, kind TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, times INTEGER NOT NULL DEFAULT 1, cleared INTEGER NOT NULL DEFAULT 0, frame TEXT NOT NULL DEFAULT '', PRIMARY KEY(code, kind))")
+        d.execSQL("CREATE TABLE radio_stations(url TEXT PRIMARY KEY, name TEXT NOT NULL, added INTEGER NOT NULL)")
+    }
+    override fun onUpgrade(d: SQLiteDatabase, a: Int, b: Int) {}
+
+    // drumuri
+    fun drumNou(t: Long): Long = writableDatabase.insertOrThrow("trips", null, ContentValues().apply { put("start", t); put("end", t) })
+    fun scrieDrum(id: Long, sf: Long, km: Double, vmax: Double?, rpm: Double?, tmax: Double?, litri: Double?) {
+        writableDatabase.update("trips", ContentValues().apply { put("end", sf); put("km", km); put("vmax", vmax); put("rpm", rpm); put("tmax", tmax); put("litres", litri) }, "id=$id", null)
+    }
+    fun scrieProbe(drum: Long, l: List<Proba>) {
+        val d = writableDatabase
+        d.beginTransaction()
+        try {
+            for (p in l) d.insertOrThrow("samples", null, ContentValues().apply { put("trip", drum); put("t", p.t); p.volt?.let { put("volt", it) }; for ((k, v) in p.v) put(k.name, v) })
+            d.setTransactionSuccessful()
+        } finally { d.endTransaction() }
+    }
+    class Proba(val t: Long, val volt: Double?, val v: Map<Pid, Double>)
+    fun drumuri(): List<Drum> = lista("SELECT id, start, end, km, vmax, rpm, tmax, litres FROM trips ORDER BY start DESC") { Drum(it.getLong(0), it.getLong(1), it.getLong(2), it.getDouble(3), it.d(4), it.d(5), it.d(6), it.d(7)) }
+    /** Drumurile neterminate fara nicio masuratoare nu spun nimic. */
+    fun curata() { writableDatabase.execSQL("DELETE FROM trips WHERE id NOT IN (SELECT DISTINCT trip FROM samples)") }
+    fun stergeDrum(id: Long) { writableDatabase.delete("trips", "id=$id", null) }
+    fun stergeInainte(t: Long): Int = writableDatabase.delete("trips", "start<$t", null)
+    /** Cel mult [puncte] valori pe serie, mediate, ca graficul sa nu incarce memoria. */
+    fun serie(drum: Long, ce: List<String>, puncte: Int = 600): Serie {
+        val ok = ce.filter { it == "volt" || Pid.values().any { p -> p.name == it } }
+        val (a, b) = readableDatabase.rawQuery("SELECT min(t), max(t) FROM samples WHERE trip=$drum", null).use { it.moveToFirst(); it.getLong(0) to it.getLong(1) }
+        val pas = maxOf(1000L, (b - a) / puncte + 1)
+        val t = ArrayList<Long>(); val v = List(ok.size) { ArrayList<Double>() }
+        readableDatabase.rawQuery("SELECT min(t)${ok.joinToString("") { ", avg($it)" }} FROM samples WHERE trip=$drum GROUP BY (t-$a)/$pas ORDER BY 1", null).use {
+            while (it.moveToNext()) { t.add(it.getLong(0)); for (i in ok.indices) v[i].add(it.d(i + 1) ?: Double.NaN) }
+        }
+        return Serie(t.toLongArray(), Array(ce.size) { i -> val k = ok.indexOf(ce[i]); if (k < 0) DoubleArray(t.size) { Double.NaN } else v[k].toDoubleArray() })
+    }
+
+    // erori
+    /** Intoarce codurile aparute acum pentru prima data (sau revenite dupa stergere). */
+    fun scrieErori(fel: String, coduri: List<String>, cadru: Pair<String, String>?, t: Long): List<String> {
+        val noi = ArrayList<String>(); val d = writableDatabase
+        for (x in coduri) {
+            val v = d.rawQuery("SELECT cleared, last, first FROM dtc_history WHERE code=? AND kind=?", arrayOf(x, fel)).use { if (it.moveToFirst()) it.getLong(0) to it.getLong(1) else null }
+            val f = if (cadru?.first == x) cadru.second else null
+            if (v == null) { noi.add(x); d.insertOrThrow("dtc_history", null, ContentValues().apply { put("code", x); put("kind", fel); put("first", t); put("last", t); put("frame", f ?: "") }) }
+            else {
+                val revenit = v.first >= v.second
+                if (revenit) noi.add(x)
+                d.execSQL("UPDATE dtc_history SET last=?, times=times+?, frame=CASE WHEN ?='' THEN frame ELSE ? END WHERE code=? AND kind=?", arrayOf<Any>(t, if (revenit) 1 else 0, f ?: "", f ?: "", x, fel))
+            }
+        }
+        return noi
+    }
+    fun eroriSterse(t: Long) { writableDatabase.execSQL("UPDATE dtc_history SET cleared=$t WHERE kind<>'permanent'") }
+    fun erori(): List<Eroare> = lista("SELECT code, kind, first, last, times, cleared, frame FROM dtc_history ORDER BY last DESC") { Eroare(it.getString(0), it.getString(1), it.getLong(2), it.getLong(3), it.getInt(4), it.getLong(5), it.getString(6)) }
+    fun stergeIstoricErori() { writableDatabase.delete("dtc_history", null, null) }
+
+    // posturi proprii
+    fun posturi(): List<Pair<String, String>> = lista("SELECT name, url FROM radio_stations ORDER BY name") { it.getString(0) to it.getString(1) }
+    fun scriePost(nume: String, url: String) { writableDatabase.insertWithOnConflict("radio_stations", null, ContentValues().apply { put("url", url); put("name", nume); put("added", System.currentTimeMillis()) }, SQLiteDatabase.CONFLICT_REPLACE) }
+    fun stergePost(url: String) { writableDatabase.delete("radio_stations", "url=?", arrayOf(url)) }
+
+    // fisiere
+    private fun dosar(n: String) = File(c.getExternalFilesDir(null), n).apply { mkdirs() }
+    private fun stampila(t: Long) = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(t))
+    fun exporta(drum: Drum): File {
+        val f = File(dosar("export"), "drum_" + stampila(drum.inceput) + ".csv"); val z = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+        readableDatabase.rawQuery("SELECT t, volt, ${Pid.values().joinToString { it.name }} FROM samples WHERE trip=${drum.id} ORDER BY t", null).use { q ->
+            f.bufferedWriter().use { w ->
+                w.write("time,VOLTAGE [V]," + Pid.values().joinToString(",") { "${it.name} [${it.unitate}]" } + "\n")
+                while (q.moveToNext()) w.write(z.format(Date(q.getLong(0))) + "," + (1 until q.columnCount).joinToString(",") { i -> q.d(i)?.let { String.format(Locale.ROOT, "%.3f", it).trimEnd('0').trimEnd('.') } ?: "" } + "\n")
+            }
+        }
+        return f
+    }
+    fun salveaza(): File {
+        readableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+        return c.getDatabasePath(NUME).copyTo(File(dosar("backup"), "aygo_" + stampila(System.currentTimeMillis()) + ".db"), true)
+    }
+    fun copii(): List<File> = dosar("backup").listFiles { f -> f.name.endsWith(".db") }?.sortedByDescending { it.name } ?: emptyList()
+    fun marime() = c.getDatabasePath(NUME).length()
+
+    private fun <T> lista(q: String, f: (Cursor) -> T): List<T> = readableDatabase.rawQuery(q, null).use { val l = ArrayList<T>(); while (it.moveToNext()) l.add(f(it)); l }
+    private fun Cursor.d(i: Int): Double? = if (isNull(i)) null else getDouble(i)
+
+    companion object {
+        private const val NUME = "aygo.db"
+        @Volatile private var una: Baza? = null
+        fun ia(c: Context): Baza = una ?: synchronized(this) { una ?: Baza(c.applicationContext).also { una = it } }
+        /** Inlocuieste baza cu o copie, dupa ce verifica ea insasi ca e buna. Cea de acum e salvata intai. */
+        fun restaureaza(c: Context, f: File): Boolean {
+            val bun = try { SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY).use { d ->
+                d.version == 1 && d.rawQuery("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" } && d.rawQuery("SELECT count(*) FROM sqlite_master WHERE name IN ('trips','samples','dtc_history','radio_stations')", null).use { it.moveToFirst() && it.getInt(0) == 4 }
+            } } catch (e: Exception) { false }
+            if (!bun) return false
+            synchronized(this) {
+                ia(c).salveaza(); una!!.close(); una = null
+                val p = c.getDatabasePath(NUME); File(p.path + "-wal").delete(); File(p.path + "-shm").delete()
+                val t = File(p.path + ".nou"); f.copyTo(t, true)
+                return t.renameTo(p)
+            }
+        }
+    }
+}

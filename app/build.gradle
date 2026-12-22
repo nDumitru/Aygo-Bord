@@ -1,0 +1,10 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+  namespace 'ro.aygo.dashboard'
+  compileSdk 33
+  defaultConfig { minSdk 27; targetSdk 25; applicationId 'ro.aygo.dashboard'; versionCode 2; versionName '0.2' }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+  kotlinOptions { jvmTarget = '1.8' }
+  lint { checkReleaseBuilds false }
+}
+dependencies { implementation project(':core-obd'); implementation project(':core-data'); implementation project(':core-audio'); implementation project(':feature-analytics') }

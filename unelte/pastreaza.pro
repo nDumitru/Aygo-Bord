@@ -1,0 +1,5 @@
+-keep class ro.aygo.dashboard.* extends android.** { <init>(...); }
+-keep class ro.radiovintage.RadioService { <init>(); }
+-dontobfuscate
+-dontwarn **
+-ignorewarnings

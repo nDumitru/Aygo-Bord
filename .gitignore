@@ -1,0 +1,6 @@
+# fisiere construite si unelte mari (se descarca separat, vezi README)
+build/
+*.apk
+unelte/kotlinc/
+*.jks
+*.keystore

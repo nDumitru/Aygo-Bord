@@ -1,0 +1,44 @@
+package ro.aygo.dashboard
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.res.Configuration
+import ro.aygo.obd.Adaptor
+import ro.aygo.obd.Pid
+import java.util.Locale
+
+class Setari(c: Context) {
+    val p: SharedPreferences = c.applicationContext.getSharedPreferences("aod", 0)
+    private fun scrie(f: SharedPreferences.Editor.() -> Unit) = p.edit().apply(f).apply()
+    var adaptor: Adaptor? get() = Adaptor.din(p.getString("adaptor", null)); set(v) = scrie { putString("adaptor", v?.toString()); remove("cale") }
+    /** Felul de legatura care a mers ultima data. */
+    var cale: String? get() = p.getString("cale", null); set(v) = scrie { putString("cale", v) }
+    var limba: String get() = p.getString("limba", "ro")!!; set(v) = scrie { putString("limba", v) }
+    var auto: Boolean get() = p.getBoolean("auto", true); set(v) = scrie { putBoolean("auto", v) }
+    /** Bordul se deschide singur dupa pornirea tabletei. */
+    var laPornire: Boolean get() = p.getBoolean("laPornire", true); set(v) = scrie { putBoolean("laPornire", v) }
+    var radioAuto: Boolean get() = p.getBoolean("radioAuto", true); set(v) = scrie { putBoolean("radioAuto", v) }
+    var sunet: Boolean get() = p.getBoolean("sunet", true); set(v) = scrie { putBoolean("sunet", v) }
+    /** Pauza dintre doua cicluri de citire, in ms. */
+    var pauza: Int get() = p.getInt("pauza", 0); set(v) = scrie { putInt("pauza", v) }
+    var lumZi: Int get() = p.getInt("lumZi", 100); set(v) = scrie { putInt("lumZi", v) }
+    var lumNoapte: Int get() = p.getInt("lumNoapte", 15); set(v) = scrie { putInt("lumNoapte", v) }
+    /** 0 = singur dupa apus, 1 = noapte, 2 = zi */
+    var mod: Int get() = p.getInt("mod", 0); set(v) = scrie { putInt("mod", v) }
+    /** Sub aceasta tensiune, cu contactul luat, adaptorul e lasat in pace. */
+    var prag: Float get() = p.getFloat("prag", 12.0f); set(v) = scrie { putFloat("prag", v) }
+    var stinse: Set<String> get() = p.getStringSet("stinse", emptySet())!!; set(v) = scrie { putStringSet("stinse", HashSet(v)) }
+    /** Cele 10 casute de pe ecranul principal. */
+    var casute: List<String> get() = p.getString("casute", null)?.split(",")?.takeIf { it.size == 10 } ?: STANDARD; set(v) = scrie { putString("casute", v.joinToString(",")) }
+
+    companion object {
+        val STANDARD = listOf(Pid.COOLANT, Pid.INTAKE, Pid.LOAD, Pid.THROTTLE, Pid.STFT, Pid.LTFT, Pid.O2S1, Pid.TIMING).map { it.name } + listOf("volt", "dtc")
+        fun inLimba(c: Context): Context { val k = Configuration(c.resources.configuration); val l = Setari(c).limba; k.setLocale(Locale(l)); ro.radiovintage.Radio.engleza = l == "en"; return c.createConfigurationContext(k) }
+    }
+}
+
+object Format {
+    fun nr(v: Double, z: Int): String = String.format(Locale.ROOT, "%.${z}f", v).let { if (it.toDouble() == 0.0) it.removePrefix("-") else it }
+    fun minute(s: Long): String = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
+    fun durata(s: Long): String = if (s >= 36000) "${s / 3600} h" else "%02d:%02d".format(s / 3600, s / 60 % 60)
+}

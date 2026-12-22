@@ -1,0 +1,107 @@
+package ro.aygo.obd
+
+import java.io.IOException
+
+private var n = 0
+private fun verifica(ce: String, a: Any?, b: Any?) { n++; if (a != b) throw AssertionError("$ce: am primit $a, asteptam $b") }
+
+/** Adaptor de proba: raspunde din tabel, bucatit, ca in realitate. */
+class Fals(private val t: Map<String, String>) : Legatura {
+    override val descriere = "fals"; val trimise = ArrayList<String>(); private var de = ArrayDeque<ByteArray>()
+    override fun deschide() {}
+    override fun inchide() {}
+    override fun scrie(b: ByteArray) { val c = String(b).trim(); trimise.add(c); val r = t[c] ?: return; (r + "\r\r>").chunked(7).forEach { de.add(it.toByteArray()) } }
+    override fun citeste(ms: Long): ByteArray = if (de.isEmpty()) { Thread.sleep(minOf(ms, 5)); ByteArray(0) } else de.removeFirst()
+}
+
+fun main() {
+    val bine = mapOf("ATZ" to "ATZ\r\r\rELM327 v1.5", "ATE0" to "ATE0\rOK", "ATL0" to "OK", "ATS0" to "OK", "ATH0" to "OK", "ATSP0" to "OK", "ATRV" to "14.1V", "ATDP" to "AUTO, ISO 14230-4 (KWP FAST)")
+    // valori simple
+    verifica("rpm", Raspuns.valori("410C2648", listOf(Pid.RPM)), mapOf(Pid.RPM to 2450.0))
+    verifica("apa", Raspuns.valori("SEARCHING...\r4105 80", listOf(Pid.COOLANT))[Pid.COOLANT], 88.0)
+    verifica("stft", Raspuns.valori("410682", listOf(Pid.STFT))[Pid.STFT], 1.5625)
+    verifica("avans", Raspuns.valori("410E9C", listOf(Pid.TIMING))[Pid.TIMING], 14.0)
+    verifica("trunchiat", Raspuns.valori("410C26", listOf(Pid.RPM)), emptyMap<Pid, Double>())
+    verifica("alt pid", Raspuns.valori("410D3E", listOf(Pid.RPM)), emptyMap<Pid, Double>())
+    verifica("fara date", Raspuns.eroare("NO DATA"), "NO DATA")
+    verifica("bus init", Raspuns.eroare("BUS INIT: ...ERROR"), "BUS INIT ERROR")
+    verifica("bus init ok", Raspuns.eroare("BUS INIT: OK\r4100BE3EA813"), null)
+    verifica("bus init date", Raspuns.acceptate("BUS INIT: OK\r4100BE3EA813", 0).contains(0x0C), true)
+    // mai multe PID-uri intr-un mesaj CAN lung
+    val g = listOf(Pid.RPM, Pid.SPEED, Pid.COOLANT, Pid.LOAD)
+    verifica("grup", Raspuns.valori("00A\r0:410C26480D3E\r1:05800469AAAAAA", g).mapValues { it.value.toInt() }, mapOf(Pid.RPM to 2450, Pid.SPEED to 62, Pid.COOLANT to 88, Pid.LOAD to 41))
+    verifica("grup incomplet", Raspuns.valori("00A\r0:410C2648", g), emptyMap<Pid, Double>())
+    // acceptate: J1979 exemplu BE3EA813
+    verifica("acceptate", Raspuns.acceptate("4100BE3EA813", 0).joinToString(",") { "%02X".format(it) }, "01,03,04,05,06,07,0B,0C,0D,0E,0F,11,13,15,1C,1F,20")
+    // erori
+    verifica("dtc K", Raspuns.dtc("43017103000000", 3, false), listOf("P0171", "P0300"))
+    verifica("dtc K doua linii", Raspuns.dtc("43017103000420\r43C10000000000", 3, false), listOf("P0171", "P0300", "P0420", "U0100"))
+    verifica("dtc CAN", Raspuns.dtc("430201710300", 3, true), listOf("P0171", "P0300"))
+    verifica("dtc CAN zero", Raspuns.dtc("4300", 3, true), emptyList<String>())
+    verifica("dtc CAN lung", Raspuns.dtc("008\r0:430301710300\r1:04205555555555", 3, true), listOf("P0171", "P0300", "P0420"))
+    verifica("dtc litere", listOf(Raspuns.cod(0x41, 0x23), Raspuns.cod(0x92, 0x34), Raspuns.cod(0xC1, 0), Raspuns.cod(0x1A, 0xBC)), listOf("C0123", "B1234", "U0100", "P1ABC"))
+    // readiness: MIL aprins, 2 erori; CAT incomplet, O2 complet
+    val s = Stare0101.din("41018207E101")!!
+    verifica("mil", s.mil to s.erori, true to 2)
+    verifica("teste", s.teste.map { it.nume + it.complet }, listOf("MISFIREtrue", "FUELtrue", "COMPtrue", "CATfalse", "O2true", "O2Htrue", "EGRtrue"))
+    verifica("doua ECU", Stare0101.din("410100070000\r410181070000")!!.let { it.mil to it.erori }, true to 1)
+    verifica("inghetat", Raspuns.inghetat("420C000E60", Pid.RPM), 920.0)
+    verifica("inghetat cod", Raspuns.inghetatCod("4202000171"), "P0171")
+    verifica("inghetat nimic", Raspuns.inghetatCod("4202000000"), null)
+    verifica("volti", listOf(Raspuns.tensiune("14.1V"), Raspuns.tensiune("12.4"), Raspuns.tensiune("?"), Raspuns.tensiune("0.0V")), listOf(14.1, 12.4, null, null))
+    // numai citire
+    for (c in listOf("04", "08", "2F01", "3101", "ATPP0CSV01", "ATMA", "AT@3", "0401", "ATSH7E0", "01")) verifica("interzis $c", Elm.permisa(c), false)
+    for (c in listOf("0100", "010C0D05040E11", "03", "07", "0A", "020C00", "0902", "ATRV")) verifica("permis $c", Elm.permisa(c), true)
+    // initializare, linia K
+    val f = Fals(bine + mapOf("0100" to "BUS INIT: OK\r4100BE3EA812", "ATDPN" to "A5", "010C1" to "410C0E60", "010D1" to "NO DATA", "03" to "43000000000000", "07" to "NO DATA"))
+    val e = Elm(f); e.porneste()
+    verifica("versiune", e.versiune, "ELM327 v1.5")
+    verifica("ecu", e.ecu()!!.contains(0x0C), true)
+    verifica("K", e.can, false); verifica("protocol", e.protocol, "ISO 14230-4 (KWP FAST)")
+    verifica("citire K pe rand", e.citeste(listOf(Pid.RPM, Pid.SPEED)), mapOf(Pid.RPM to 920.0))
+    verifica("fara erori", e.erori(3), emptyList<String>()); verifica("mod neacceptat", e.erori(7), null)
+    verifica("nu s-a trimis 04", f.trimise.contains("04"), false)
+    // adaptor care nu stie numarul de raspunsuri: revine la forma simpla
+    val w = Elm(Fals(bine + mapOf("0100" to "4100BE3EB811", "0120" to "412080000000", "ATDPN" to "A3", "010C1" to "?", "010C" to "410C112C", "010D" to "410D00"))); w.porneste(); w.ecu()
+    verifica("fara numar", w.citeste(listOf(Pid.RPM, Pid.SPEED)), mapOf(Pid.RPM to 1099.0, Pid.SPEED to 0.0))
+    for (c in listOf("010C1", "0902", "050101", "0600", "ATSPA3", "2100")) verifica("permis $c", Elm.permisa(c), true)
+    for (c in listOf("041", "0801", "1101", "3B01", "14FF00", "ATSP99", "ATSPAZ", "2F00", "2700", "3000")) verifica("interzis $c", Elm.permisa(c), false)
+    // scanarea modulelor (0.3): numai adresele din lista si numai cereri de citire
+    for (c in listOf("ATSH8158F1", "ATSH8128F1", "ATIIA60", "ATH1", "3E", "21FF", "2100", "1A80", "1A9F")) verifica("permis scanare $c", Elm.permisa(c), true)
+    for (c in listOf("ATSH8133F1", "ATSH8158F2", "ATSHC158F1", "ATIIA33", "ATIIA5", "3E01", "1A00", "21", "21FFF", "1001", "1081", "2701", "3101", "3B9A", "2E0101", "30", "ATMA", "ATSH8158F1\r04")) verifica("interzis scanare $c", Elm.permisa(c), false)
+    // scanarea: motorul raspunde la 2101, un modul raspunde la 3E; nimic din afara listei nu pleaca spre masina
+    val ts = HashMap(bine); for (i in 0..0xFF) ts["21%02X".format(i)] = "NO DATA"
+    ts["2101"] = "610100076100"; ts["3E"] = "7E"; ts["1A80"] = "5A8001"; for (c in listOf("ATPC", "ATSP4", "ATSP5", "ATH1")) ts[c] = "OK"
+    for (a in Elm.ADRESE) { ts["ATSH81%02XF1".format(a)] = "OK"; ts["ATIIA%02X".format(a)] = "OK" }
+    val fs = Fals(ts); val es = Elm(fs); es.pauza = {}; val pas = ArrayList<String>()
+    val sc = es.scanare { pas.add(it) }
+    verifica("scanare motor 2101", sc.first { it.first == "motor 2101" }.second, "610100076100")
+    verifica("scanare pornire per modul", fs.trimise.count { it == "ATPC" }, 2 * Elm.ADRESE.size)
+    verifica("scanare identificare", fs.trimise.count { it == "1A80" }, 2 * Elm.ADRESE.size)
+    verifica("scanare doar permise", fs.trimise.all { Elm.permisa(it) }, true)
+    verifica("scanare progres", pas.first(), "motor 2100")
+    verifica("adrese scanare", Elm.ADRESE.all { Elm.permisa("ATSH81%02XF1".format(it)) && Elm.permisa("ATIIA%02X".format(it)) }, true)
+    // raspunsuri reale de la Toyota Aygo 2006, 20.12.2026
+    verifica("info 09", Fisa.masca("490001FC000000", 9), listOf(1, 2, 3, 4, 5, 6))
+    verifica("teste 05", Fisa.masca("450001C3800001", 5), listOf(1, 2, 7, 8, 9))
+    verifica("teste 06", Fisa.masca("4600FF80000000", 6), listOf(1))
+    verifica("calibrare", Fisa.text("49040131304830\r49040232323031\r49040300000000\r49040400000000", 4), "10H02201")
+    verifica("suma", Fisa.suma("49060144647E92"), "44647E92")
+    Fisa.monitor("460105001F0040")[0].let { verifica("monitor", listOf(it.test, it.componenta, it.valoare, it.limita, it.trecut), listOf(1, 5, 31, 64, true)) }
+    Fisa.monitor("460185001F0040")[0].let { verifica("monitor minim", it.trecut, false) }
+    verifica("sonda", Fisa.sonda("45010159")!!.let { it.sonda to Math.round(it.valoare * 1000) }, 1 to 445L)
+    verifica("fara sonda", Fisa.sonda("NO DATA"), null)
+    verifica("sasiu", Fisa.text("49020100000041\r49020242434445\r49020346474849\r4902044A4B4C4D\r4902054E4F5051", 2), "ABCDEFGHIJKLMNOPQ")
+    // fiecare cod cu descriere are si explicatie, in ambele limbi
+    DtcDetalii.verificaTexte()
+    verifica("coduri fara explicatie", Dtc.coduri.filter { !DtcDetalii.cunoscut(it) }, emptyList<String>())
+    verifica("necunoscut", DtcDetalii.pentru("P1ABC", true).cauze, emptyList<String>())
+    // CAN fara cereri grupate: trece singur pe cate una
+    val k = Elm(Fals(bine + mapOf("0100" to "4100BE3EA812", "ATDPN" to "A6", "010C0D" to "NO DATA", "010C" to "410C0E60", "010D" to "410D00"))); k.porneste(); k.ecu()
+    verifica("CAN", k.can, true); verifica("cereri separate", k.citeste(listOf(Pid.RPM, Pid.SPEED)), mapOf(Pid.RPM to 920.0, Pid.SPEED to 0.0))
+    verifica("contact luat", Elm(Fals(bine + ("0100" to "SEARCHING...\rUNABLE TO CONNECT"))).let { it.porneste(); it.ecu() }, null)
+    // protocol strain: nu se pretinde ELM327
+    val strain = try { Elm(Fals(mapOf("ATZ" to "\u0001\u0002", "ATI" to "\u0001", "ATE0" to "\u0003"))).porneste(); "acceptat" } catch (x: AdaptorNecunoscut) { "refuzat" }
+    verifica("adaptor strain", strain, "refuzat")
+    println("$n verificari trecute")
+}
