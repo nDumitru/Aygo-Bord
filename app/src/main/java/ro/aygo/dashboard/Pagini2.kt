@@ -162,18 +162,27 @@ class PaginaSetari(private val a: MainActivity, private val st: Setari) : Pagina
     }
     private fun actualizare() {
         if (ActualizareAplicatie.PROIECT.isEmpty()) { info(s(R.string.s_act), s(R.string.act_fara_proiect)); return }
+        // o singura cautare sau descarcare odata, chiar daca butonul e apasat de doua ori
+        if (!ActualizareAplicatie.ocupat.compareAndSet(false, true)) { spune(s(R.string.act_ocupat)); return }
         spune(s(R.string.act_caut))
-        fundal({ ActualizareAplicatie.ultima() }) { v ->
-            val eu = ActualizareAplicatie.versiuneaMea(a)
-            when {
-                v == null -> info(s(R.string.s_act), s(R.string.act_nimic))
-                !ActualizareAplicatie.maiNoua(v.nume, eu) -> info(s(R.string.s_act), s(R.string.act_la_zi, eu))
-                else -> AlertDialog.Builder(a).setTitle(s(R.string.act_noua, v.nume))
-                    .setMessage(s(R.string.act_detalii, eu, v.nume, v.marime / 1048576.0) + (if (ActualizareAplicatie.peWifi(a)) "" else "\n\n" + s(R.string.act_sim)) + "\n\n" + v.note.take(1500))
-                    .setNegativeButton(R.string.nu, null).setPositiveButton(R.string.act_instaleaza) { _, _ -> descarca(v) }.show()
+        Thread {
+            val v = try { Result.success(ActualizareAplicatie.ultima()) } catch (e: Exception) { JurnalObd.scrie(a, "actualizare: $e"); Result.failure<ActualizareAplicatie.Versiune?>(e) }
+            post {
+                val eu = ActualizareAplicatie.versiuneaMea(a); val x = v.getOrNull()
+                when {
+                    v.isFailure -> { ActualizareAplicatie.ocupat.set(false); info(s(R.string.s_act), s(R.string.act_eroare, v.exceptionOrNull()?.message ?: "?")) }
+                    x == null -> { ActualizareAplicatie.ocupat.set(false); info(s(R.string.s_act), s(R.string.act_nimic)) }
+                    !ActualizareAplicatie.maiNoua(x.nume, eu) -> { ActualizareAplicatie.ocupat.set(false); info(s(R.string.s_act), s(R.string.act_la_zi, eu)) }
+                    !ActualizareAplicatie.energieDestula(a) -> { ActualizareAplicatie.ocupat.set(false); info(s(R.string.s_act), s(R.string.act_baterie)) }
+                    else -> AlertDialog.Builder(a).setTitle(s(R.string.act_noua, x.nume))
+                        .setMessage(s(R.string.act_detalii, eu, x.nume, x.marime / 1048576.0) + (if (ActualizareAplicatie.peWifi(a)) "" else "\n\n" + s(R.string.act_sim)) + "\n\n" + x.note.take(1500))
+                        .setOnDismissListener { if (!descarcInCurs) ActualizareAplicatie.ocupat.set(false) }
+                        .setNegativeButton(R.string.nu, null).setPositiveButton(R.string.act_instaleaza) { _, _ -> descarcInCurs = true; descarca(x) }.show()
+                }
             }
-        }
+        }.start()
     }
+    private var descarcInCurs = false
     private fun descarca(v: ActualizareAplicatie.Versiune) {
         val d = android.app.ProgressDialog(a).apply { setTitle(s(R.string.act_noua, v.nume)); setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL); max = 100; setCancelable(false); show() }
         Thread {
@@ -181,6 +190,7 @@ class PaginaSetari(private val a: MainActivity, private val st: Setari) : Pagina
                 val f = ActualizareAplicatie.descarca(a, v) { p -> post { d.progress = p } }
                 post { d.dismiss(); ActualizareAplicatie.instaleaza(a, f) { m -> if (isAttachedToWindow) info(s(R.string.s_act), s(R.string.act_eroare, m)) } }
             } catch (e: Exception) { JurnalObd.scrie(a, "actualizare: $e"); post { d.dismiss(); if (isAttachedToWindow) info(s(R.string.s_act), s(R.string.act_eroare, e.message ?: "?")) } }
+            finally { descarcInCurs = false; ActualizareAplicatie.ocupat.set(false) }
         }.start()
     }
     private fun <T> fundal(f: () -> T, g: (T) -> Unit) { Thread { try { val x = f(); post { g(x) } } catch (e: Exception) { JurnalObd.scrie(a, "fisiere: $e"); post { spune(e.message ?: "!") } } }.start() }

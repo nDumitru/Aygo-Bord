@@ -88,4 +88,6 @@
   <string name="ulei_acum">Changed it now</string>
   <string name="ulei_interval">Interval</string>
   <string name="al_benzina">Low fuel: ≈ %1$s L left (estimated)</string>
+  <string name="act_ocupat">An update is already in progress.</string>
+  <string name="act_baterie">The tablet battery is below 25%. Plug it in and try again, so the install does not stop halfway.</string>
 </resources>

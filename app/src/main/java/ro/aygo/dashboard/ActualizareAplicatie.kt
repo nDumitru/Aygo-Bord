@@ -28,6 +28,17 @@ object ActualizareAplicatie {
 
     class Versiune(val nume: String, val note: String, val apk: String, val marime: Long)
 
+    /** Adevarat cat timp o cautare sau o descarcare e in curs. */
+    val ocupat = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Instalarea nu porneste pe baterie slaba: tableta la priza sau cel putin 25%. */
+    fun energieDestula(c: Context): Boolean {
+        val i = c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return true
+        val priza = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val n = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1); val m = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
+        return priza || n < 0 || n * 100 / maxOf(m, 1) >= 25
+    }
+
     fun versiuneaMea(c: Context): String = c.packageManager.getPackageInfo(c.packageName, 0).versionName
 
     /** "0.10" > "0.9": comparare pe numere, nu pe text. */
@@ -65,6 +76,9 @@ object ActualizareAplicatie {
     fun descarca(c: Context, v: Versiune, progres: (Int) -> Unit): File {
         val d = File(c.getExternalFilesDir(null), "actualizare"); d.mkdirs(); d.listFiles()?.forEach { it.delete() }
         val f = File(d, "aygo-${v.nume}.apk")
+        try { return descarcaIn(f, v, progres).also { verifica(c, it) } } catch (e: Exception) { f.delete(); throw e }
+    }
+    private fun descarcaIn(f: File, v: Versiune, progres: (Int) -> Unit): File {
         var k = deschide(v.apk); var salturi = 0
         while (k.responseCode in 301..308 && salturi++ < 5) { val u = k.getHeaderField("Location"); k.disconnect(); k = deschide(u) }
         try {
@@ -75,8 +89,8 @@ object ActualizareAplicatie {
                 val b = ByteArray(65536); var n = 0L; var ultim = -1
                 while (true) { val r = i.read(b); if (r < 0) break; o.write(b, 0, r); n += r; if (n > 100L * 1024 * 1024) throw IOException("fisier prea mare"); if (tot > 0) { val p = (n * 100 / tot).toInt(); if (p != ultim) { ultim = p; progres(p) } } }
             } }
+            if (tot > 0 && f.length() != tot) throw IOException("descarcare incompleta (${f.length()} din $tot octeti)")
         } finally { k.disconnect() }
-        verifica(c, f)
         return f
     }
 

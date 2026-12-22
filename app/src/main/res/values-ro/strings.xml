@@ -87,4 +87,6 @@
   <string name="ulei_acum">Am schimbat acum</string>
   <string name="ulei_interval">Interval</string>
   <string name="al_benzina">Rezervă: au mai rămas ≈ %1$s L (estimat)</string>
+  <string name="act_ocupat">Actualizarea e deja în curs.</string>
+  <string name="act_baterie">Bateria tabletei e sub 25%. Pune tableta la încărcat și încearcă din nou, ca instalarea să nu se oprească la jumătate.</string>
 </resources>
