@@ -122,6 +122,13 @@ class PaginaSetari(private val a: MainActivity, private val st: Setari) : Pagina
         rand(s(R.string.s_poate), s(R.string.s_poate2)) { AlertDialog.Builder(a).setTitle(R.string.s_poate).setMessage(R.string.poate_text).setPositiveButton(R.string.da, null).show() }
         rand(s(R.string.s_toyota), s(R.string.s_toyota2)) { if (ObdService.toyota { t -> if (isAttachedToWindow) AlertDialog.Builder(a).setTitle(R.string.s_toyota).setMessage(t).setPositiveButton(R.string.da, null).show() }) spune(s(R.string.raport_lucreaza)) else spune(mesajFaza(a)) }
         rand(s(R.string.s_scan), s(R.string.s_scan2)) { scanare() }
+        val pana = st.ascultarePana
+        rand(s(R.string.s_asc), if (pana > System.currentTimeMillis()) s(R.string.s_asc_pornit, Live.ascultate, java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(pana))) else s(R.string.s_asc2)) {
+            if (st.ascultarePana > System.currentTimeMillis()) { st.ascultarePana = 0; spune(s(R.string.asc_oprit)); postDelayed({ arata() }, 1500) }
+            else AlertDialog.Builder(a).setTitle(R.string.s_asc).setMessage(R.string.asc_text)
+                .setPositiveButton(R.string.asc_porneste) { _, _ -> st.ascultarePana = System.currentTimeMillis() + 30 * 60000L; ObdService.reconecteaza(a); spune(s(R.string.asc_pornit)); postDelayed({ arata() }, 1500) }
+                .setNegativeButton(R.string.inchide, null).show()
+        }
         sectiune(R.string.s_masina)
         val rg = Registru(a)
         rand(s(R.string.registru), listOfNotNull(rg.km?.let { "≈ ${it.toLong()} km" }, rg.trip?.let { "TRIP ${Format.nr(it, 1)} km" }, rg.litri?.let { "≈ ${Format.nr(it, 0)} L" }).joinToString(" · ").ifEmpty { s(R.string.reg_gol) }) { dialogRegistru(a) { arata() } }

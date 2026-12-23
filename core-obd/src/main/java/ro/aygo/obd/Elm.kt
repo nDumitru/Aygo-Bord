@@ -258,6 +258,39 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
         return Profil(linii, acc, tacute, toyota, oglinda, calibrare, System.currentTimeMillis())
     }
 
+    /**
+     * Doar ascultare: adaptorul trece pe linia data (fara sa porneasca sesiunea) si raporteaza tot ce trece pe ea,
+     * de exemplu ce intreaba Techstream si ce raspunde masina. Adaptorul nu trimite nimic masinii.
+     * ATMA nu e o comanda permisa pe drumul obisnuit; se trimite numai de aici. Se opreste cand [continua] devine fals.
+     */
+    fun asculta(linie: String, continua: () -> Boolean, cadru: (String) -> Unit) {
+        for (c in listOf("ATPC", "ATSP" + linie.takeIf { Regex("[3-9]").matches(it) }.orEmpty().ifEmpty { "3" }, "ATH1")) comanda(c, 3000)
+        while (leg.citeste(0).isNotEmpty()) { }
+        leg.scrie("ATMA\r".toByteArray(Charsets.US_ASCII))
+        val b = StringBuilder()
+        try {
+            while (continua()) {
+                if (oprit) throw IOException("oprit")
+                val x = leg.citeste(300)
+                for (o in x) {
+                    val ch = (o.toInt() and 255).toChar()
+                    if (ch == '\r' || ch == '\n' || ch == '>') {
+                        val s = b.toString().replace("\u0000", "").trim(); b.setLength(0)
+                        if (s.isNotEmpty() && s != "ATMA") cadru(s)
+                        // „>” = adaptorul s-a oprit singur (de ex. BUFFER FULL): reia ascultarea
+                        if (ch == '>' && continua()) leg.scrie("ATMA\r".toByteArray(Charsets.US_ASCII))
+                        if (!continua()) break
+                    } else b.append(ch)
+                }
+                if (b.length > 4096) b.setLength(0)
+            }
+        } finally {
+            // orice caracter opreste ascultarea; apoi adaptorul raspunde cu „>”
+            try { leg.scrie("\r".toByteArray(Charsets.US_ASCII)); asteapta(1000) } catch (e: IOException) { }
+            intarziat = true
+        }
+    }
+
     fun tensiune(): Double? = Raspuns.tensiune(comanda("ATRV", 2000))
     fun stare(): Stare0101? = Stare0101.din(comanda("0101"))
     /** null = modul nu e acceptat de masina (diferit de "nicio eroare"). */

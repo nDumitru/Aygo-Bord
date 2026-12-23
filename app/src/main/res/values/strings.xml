@@ -120,13 +120,15 @@
   <string name="inv_porneste">Learning started: ~3–4 minutes. Keep the car stopped, ignition on.</string>
   <string name="inv_pe_loc">Learning runs only with the car stopped and no other scan running.</string>
   <string name="inv_titlu">Full learning?</string>
-  <string name="inv_text">The app has not mapped this car yet. In ~3–4 minutes it finds out by itself, read-only:
-
-• which lines the car answers on and how fast
-• which commands never answer (no longer asked)
-• which Toyota-specific reads (21xx) the engine has
-• the fastest adapter timing
-
-Then, while driving, it learns what the Toyota reads mean. The car must stay stopped, ignition on.</string>
+  <string name="inv_text">The app has not mapped this car yet. In ~3–4 minutes it finds out by itself, read-only:\n\n• which lines the car answers on and how fast\n• which commands never answer (no longer asked)\n• which Toyota-specific reads (21xx) the engine has\n• the fastest adapter timing\n\nThen, while driving, it learns what the Toyota reads mean. The car must stay stopped, ignition on.</string>
   <string name="mai_tarziu">Later</string>
+  <string name="pr_ascultare">Listen only</string>
+  <string name="asc_detaliu">listening to the line</string>
+  <string name="s_asc">Listen only (for Techstream)</string>
+  <string name="s_asc2">Off · the tablet records what another tool asks, sending nothing</string>
+  <string name="s_asc_pornit">ON · %1$d frames · stops at %2$s</string>
+  <string name="asc_porneste">Start (30 min)</string>
+  <string name="asc_pornit">Listening to the line. See the ring in Diagnosis.</string>
+  <string name="asc_oprit">Listening stops; the file is in rapoarte/ascultare_….txt</string>
+  <string name="asc_text">To learn what the Toyota reads mean with Techstream:\n\n1. Plug a Y cable (OBD splitter) into the car socket.\n2. Techstream cable (laptop) on one branch, the tablet adapter on the other.\n3. Start listening here, then open Data List in Techstream.\n\nThe tablet sends NOTHING to the car: it only writes everything on the line (what Techstream asks and what the car answers), with exact times, to rapoarte/ascultare_….txt. Take Techstream screenshots at the same times.\n\nIt stops by itself after 30 minutes or when you tap here again. Some cheap adapters cannot listen on the K-line; then the file stays empty.</string>
 </resources>

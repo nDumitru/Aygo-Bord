@@ -119,13 +119,15 @@
   <string name="inv_porneste">Învățarea a pornit: ~3–4 minute. Lasă mașina pe loc, cu contactul pus.</string>
   <string name="inv_pe_loc">Învățarea se face numai cu mașina pe loc și fără altă scanare în curs.</string>
   <string name="inv_titlu">Învățare completă?</string>
-  <string name="inv_text">Aplicația încă nu și-a făcut harta mașinii. În ~3–4 minute află singură, numai prin citire:
-
-• pe ce linii răspunde mașina și cât de repede
-• ce comenzi nu răspund niciodată (nu le mai întreabă)
-• ce citiri proprii Toyota (21xx) are motorul
-• cel mai rapid reglaj al adaptorului
-
-Apoi, în mers, învață singură ce înseamnă citirile Toyota. Mașina trebuie să stea pe loc, cu contactul pus.</string>
+  <string name="inv_text">Aplicația încă nu și-a făcut harta mașinii. În ~3–4 minute află singură, numai prin citire:\n\n• pe ce linii răspunde mașina și cât de repede\n• ce comenzi nu răspund niciodată (nu le mai întreabă)\n• ce citiri proprii Toyota (21xx) are motorul\n• cel mai rapid reglaj al adaptorului\n\nApoi, în mers, învață singură ce înseamnă citirile Toyota. Mașina trebuie să stea pe loc, cu contactul pus.</string>
   <string name="mai_tarziu">Mai târziu</string>
+  <string name="pr_ascultare">Doar ascultare</string>
+  <string name="asc_detaliu">doar ascult linia</string>
+  <string name="s_asc">Doar ascultare (pentru Techstream)</string>
+  <string name="s_asc2">Oprit · tableta ascultă ce întreabă alt program, fără să trimită nimic</string>
+  <string name="s_asc_pornit">PORNIT · %1$d cadre prinse · se oprește la %2$s</string>
+  <string name="asc_porneste">Pornește (30 min)</string>
+  <string name="asc_pornit">Ascult linia. Vezi inelul din Diagnoză.</string>
+  <string name="asc_oprit">Ascultarea se oprește; fișierul e în rapoarte/ascultare_….txt</string>
+  <string name="asc_text">Pentru a afla ce înseamnă citirile Toyota cu ajutorul Techstream:\n\n1. Pune un cablu Y (splitter OBD) în priza mașinii.\n2. Pe o ramură cablul Techstream (laptop), pe cealaltă adaptorul tabletei.\n3. Pornește aici ascultarea, apoi în Techstream deschide Data List.\n\nTableta NU trimite nimic mașinii: doar scrie tot ce trece pe linie (ce întreabă Techstream și ce răspunde mașina), cu ora exactă, în rapoarte/ascultare_….txt. Fă capturi de ecran în Techstream la aceleași ore.\n\nSe oprește singură după 30 de minute sau când apeși din nou aici. Unele adaptoare ieftine nu pot asculta pe linia K; atunci fișierul rămâne gol.</string>
 </resources>

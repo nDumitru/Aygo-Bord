@@ -46,6 +46,9 @@ object Live {
     val statistica = ro.aygo.obd.Statistica()
     /** Cum e legat adaptorul (Bluetooth clasic, LE, Wi-Fi) si cifra liniei cu masina (ATDPN). */
     @Volatile var legatura = ""
+    /** Modul „doar ascultare”: cate cadre au trecut pe linie si ce cereri s-au vazut (de ex. de la Techstream). */
+    @Volatile var ascultate = 0
+    val cereriVazute = java.util.concurrent.ConcurrentHashMap<String, Int>()
     @Volatile var linie = ""
     /** Consumul de acum, L/h, estimat si netezit; null cand nu se poate calcula. */
     @Volatile var lph: Double? = null

@@ -73,6 +73,7 @@ class ObdService : Service() {
                     e.statistica = Live.statistica; e.reglaj = st.reglaj; e.tacuteStiute = st.profil?.tacute ?: emptySet()
                     esecuri = 0
                     e.protocolStiut = st.p.getString("protocol", "")!!
+                    if (st.ascultarePana > System.currentTimeMillis()) { asculta(e); e.porneste() } // dupa ascultare, adaptorul de la zero
                     try { masina(e) } finally { e.incheie() }
                 } catch (e: InterruptedException) { throw e }
                 catch (e: AdaptorNecunoscut) { Live.detaliu = "ELM327?"; faza(Faza.ESEC); jurnal(e.message!!); esecuri += 2 }
@@ -174,6 +175,41 @@ class ObdService : Service() {
             vMin = null
         }
         if (!acum) e.tensiune()?.let { Live.volt = it; vMin = minOf(vMin ?: it, it) }
+    }
+
+    /**
+     * Doar ascultare: tableta nu cere nimic masinii, doar scrie tot ce trece pe linie (de exemplu ce intreaba Techstream
+     * printr-un cablu Y) in rapoarte/ascultare_....txt. Se opreste la ora aleasa sau cand e oprita din Setari.
+     */
+    private fun asculta(e: Elm) {
+        faza(Faza.CONECTARE); Live.detaliu = text.getString(R.string.asc_detaliu); jurnal("--- doar ascultare")
+        val t0 = System.currentTimeMillis(); val total = maxOf(1, ((st.ascultarePana - t0) / 1000).toInt())
+        val p = incepe(this, "ascultare", R.string.pr_ascultare, total)
+        Live.ascultate = 0; Live.cereriVazute.clear()
+        val d = java.io.File(getExternalFilesDir(null), "rapoarte").apply { mkdirs() }
+        val f = java.io.File(d, "ascultare_" + java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date(t0)) + ".txt")
+        val z = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.ROOT)
+        val linie = st.profil?.linieBuna ?: st.p.getString("protocol", "")!!.ifEmpty { "3" }
+        f.bufferedWriter().use { w ->
+            w.write("# Aygo Bord - doar ascultare pe linia ATSP$linie; tableta nu a trimis nimic masinii\n# ora  cadru (antet + date + suma)  ce este\n")
+            var ultim = ""
+            fun continua(): Boolean {
+                val t = System.currentTimeMillis()
+                p.pas(((t - t0) / 1000).toInt(), total, ultim, t)
+                return viu && st.ascultarePana > t
+            }
+            try {
+                e.asculta(linie, ::continua) { c ->
+                    val t = System.currentTimeMillis(); ultim = c
+                    val cer = Ascultare.cerere(c); val rsp = if (cer == null) Ascultare.raspuns(c) else null
+                    w.write(z.format(java.util.Date(t)) + "  " + c + (cer?.let { "   cerere $it" } ?: rsp?.let { "   raspuns " + it.first + " " + it.second.joinToString(" ") { x -> "%02X".format(x) } } ?: "") + "\n")
+                    Live.ascultate++; cer?.let { Live.cereriVazute.merge(it, 1, Int::plus) }
+                }
+            } catch (x: IOException) { termina(p, "ascultare", "rapoarte/" + f.name, x.message ?: "?"); throw x }
+        }
+        st.ascultarePana = 0
+        termina(p, "ascultare", "rapoarte/" + f.name)
+        jurnal("--- gata ascultarea: ${Live.ascultate} cadre; cereri: " + Live.cereriVazute.entries.sortedByDescending { it.value }.take(30).joinToString(" ") { it.key + "x" + it.value })
     }
 
     /** [pr] = inelul de progres, cand scanarea e ceruta de sofer; [total] = pasii operatiei din care face parte. */

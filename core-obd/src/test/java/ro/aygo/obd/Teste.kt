@@ -213,6 +213,21 @@ fun main() {
     ei.tacuteStiute = setOf("0A"); val n0A = fi.trimise.count { it == "0A" }
     verifica("tacut stiut", ei.erori(0x0A), null); verifica("tacut neintrebat", fi.trimise.count { it == "0A" }, n0A)
     verifica("bloc toyota", ei.blocToyota(0xE4)?.toList(), listOf(0x10))
+    // doar ascultare (ATMA): adaptorul nu cere nimic masinii, doar noteaza ce vorbesc altii (Techstream)
+    verifica("ATMA nu trece pe drumul obisnuit", Elm.permisa("ATMA"), false)
+    val ta = HashMap(bine); for (c in listOf("ATPC", "ATSP3", "ATH1")) ta[c] = "OK"
+    ta["ATMA"] = "686AF121E1C1\r486B1061E10000A4\r686AF12101C5"
+    val fa = Fals(ta); val ea = Elm(fa); val cadre = ArrayList<String>()
+    ea.asculta("3", { cadre.size < 6 }) { cadre.add(it) }
+    verifica("ascultare cadre", cadre.take(3), listOf("686AF121E1C1", "486B1061E10000A4", "686AF12101C5"))
+    verifica("ascultare nu intreaba masina", fa.trimise.none { it.startsWith("01") || it.startsWith("21") || it.startsWith("09") }, true)
+    verifica("ascultare doar ATMA in plus", fa.trimise.filter { it != "ATMA" && it.isNotEmpty() }.all { Elm.permisa(it) }, true)
+    verifica("ascultare se opreste", fa.trimise.last(), "")
+    verifica("cerere vazuta", Ascultare.cerere("686AF121E1C1"), "21E1")
+    verifica("cerere kwp", Ascultare.cerere("C233F12101EE"), "2101")
+    verifica("raspuns nu e cerere", Ascultare.cerere("486B1061E10000A4"), null)
+    verifica("raspuns vazut", Ascultare.raspuns("486B1061E10000A4"), "61E1" to listOf(0x00, 0x00))
+    verifica("text nu e cadru", Ascultare.cerere("BUFFER FULL"), null)
     verifica("adrese scanare", Elm.ADRESE.all { Elm.permisa("ATSH81%02XF1".format(it)) && Elm.permisa("ATIIA%02X".format(it)) }, true)
     // raspunsuri reale de la Toyota Aygo 2006, 20.12.2026
     verifica("info 09", Fisa.masca("490001FC000000", 9), listOf(1, 2, 3, 4, 5, 6))

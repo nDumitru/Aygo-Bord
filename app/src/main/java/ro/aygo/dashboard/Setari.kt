@@ -20,6 +20,8 @@ class Setari(c: Context) {
     var radioAuto: Boolean get() = p.getBoolean("radioAuto", true); set(v) = scrie { putBoolean("radioAuto", v) }
     /** Ce a aflat invatarea completa despre masina (ro.aygo.obd.Profil, ca text); null = inca nu s-a facut. */
     var profil: ro.aygo.obd.Profil? get() = p.getString("profil", null)?.let { ro.aygo.obd.Profil.din(it) }; set(v) = scrie { putString("profil", v?.text()) }
+    /** Pana cand ramane pornit modul „doar ascultare” (ms); 0 = oprit. Se opreste singur, ca sa nu uite bordul nefolosit. */
+    var ascultarePana: Long get() = p.getLong("ascultare", 0); set(v) = scrie { putLong("ascultare", v) }
     /** Reglajul adaptorului ales la testul de viteza (gol = cel obisnuit). */
     var reglaj: List<String> get() = p.getString("reglaj", "")!!.split(' ').filter { it.isNotBlank() }; set(v) = scrie { putString("reglaj", v.joinToString(" ")) }
     /** Cat a durat data trecuta o operatie lunga (pentru „cat mai e” la inceput). */
