@@ -69,7 +69,8 @@ class ObdService : Service() {
                 try {
                     val (e, l, cale) = Conectare.conecteaza(this, a, st.cale, { if (JurnalObd.amanuntit) jurnal(it) }) { x, y -> elm = x; leg = y; if (!viu) throw IOException("oprit") }
                     st.cale = cale
-                    Live.elm = e.versiune; jurnal("ADAPTOR OK: ${e.versiune} prin ${l.descriere}")
+                    Live.elm = e.versiune; Live.legatura = l.descriere; jurnal("ADAPTOR OK: ${e.versiune} prin ${l.descriere}")
+                    e.statistica = Live.statistica; e.reglaj = st.reglaj
                     esecuri = 0
                     e.protocolStiut = st.p.getString("protocol", "")!!
                     try { masina(e) } finally { e.incheie() }
@@ -94,7 +95,7 @@ class ObdService : Service() {
             val s = e.ecu()
             if (s == null) jurnal("motorul tace, ${Live.volt} V")
             if (s != null) {
-                Live.acceptate = s; Live.protocol = e.protocol; st.p.edit().putString("protocol", e.protocolStiut).apply(); faza(Faza.ACTIV)
+                Live.acceptate = s; Live.protocol = e.protocol; Live.linie = e.protocolStiut; st.p.edit().putString("protocol", e.protocolStiut).apply(); faza(Faza.ACTIV)
                 jurnal("MASINA OK: ${e.protocol}; PID-uri: " + s.joinToString(" ") { "%02X".format(it) })
                 try { citeste(e, s) } catch (x: EcuTace) { jurnal("motorul nu mai raspunde: ${x.message}") }
                 tacut = SystemClock.elapsedRealtime()
@@ -169,12 +170,14 @@ class ObdService : Service() {
         if (!acum) e.tensiune()?.let { Live.volt = it; vMin = minOf(vMin ?: it, it) }
     }
 
-    private fun scaneaza(e: Elm) {
+    /** [pr] = inelul de progres, cand scanarea e ceruta de sofer; [total] = pasii operatiei din care face parte. */
+    private fun scaneaza(e: Elm, pr: Progres? = null, total: Int = 5) {
         Live.scaneaza = true
+        fun pas(k: Int, ce: String) { pr?.pas(k, total, ce, System.currentTimeMillis()) }
         try {
-            Live.stare = e.stare()
-            Live.memorate = e.erori(3); Live.asteptare = e.erori(7); Live.permanente = e.erori(0x0A)
-            Live.cadru = if (Live.memorate.isNullOrEmpty()) null else e.inghetat()
+            pas(0, "0101"); Live.stare = e.stare()
+            pas(1, "03"); Live.memorate = e.erori(3); pas(2, "07"); Live.asteptare = e.erori(7); pas(3, "0A"); Live.permanente = e.erori(0x0A)
+            pas(4, "02"); Live.cadru = if (Live.memorate.isNullOrEmpty()) null else e.inghetat(); pas(5, "")
             val t = System.currentTimeMillis()
             val c = Live.cadru?.let { it.first to it.second.entries.joinToString(" · ") { (p, v) -> p.name + " " + Format.nr(v, p.zecimale) + " " + p.unitate } }
             val noi = baza.scrieErori("stored", Live.memorate ?: emptyList(), c, t) + baza.scrieErori("pending", Live.asteptare ?: emptyList(), null, t) + baza.scrieErori("permanent", Live.permanente ?: emptyList(), null, t)
@@ -278,14 +281,48 @@ class ObdService : Service() {
         /** false = nu suntem conectati la motor */
         fun scaneazaAcum(): Boolean {
             val s = acum ?: return false; if (Live.faza != Faza.ACTIV) return false
-            Live.scaneaza = true; s.cereri.add { s.scaneaza(it) }; return true
+            Live.scaneaza = true
+            s.cereri.add { e -> val p = incepe(s, "scanare", R.string.pr_scanare, 5); prinde(p, "scanare") { s.scaneaza(e, p) }; termina(p, "scanare") }
+            return true
         }
+        /** Porneste inelul de progres din diagnoza. */
+        private fun incepe(s: ObdService, cheie: String, titlu: Int, total: Int) =
+            Progres(s.text.getString(titlu), total, System.currentTimeMillis(), s.st.durata(cheie)).also { Live.progres = it }
+        /** Opreste inelul: gata (cu fisierul salvat) sau oprit cu motiv. Durata buna se tine minte pentru data viitoare. */
+        fun termina(p: Progres, cheie: String, fisier: String? = null, esuat: String? = null) {
+            if (p.gata) return
+            p.gata(System.currentTimeMillis(), fisier, esuat)
+            if (esuat == null) acum?.st?.durata(cheie, p.trecut(0))
+        }
+        private inline fun <T> prinde(p: Progres, cheie: String, f: () -> T): T =
+            try { f() } catch (x: IOException) { termina(p, cheie, esuat = x.message ?: "?"); throw x } catch (x: RuntimeException) { termina(p, cheie, esuat = x.message ?: "?"); throw x }
+        /** Testul de viteza: cel mai rapid reglaj al adaptorului la care motorul raspunde mereu; il tine minte. */
+        fun testViteza(gata: (List<Ritm>, List<String>) -> Unit): Boolean {
+            val s = acum ?: return false; if (Live.faza != Faza.ACTIV || Live.scaneaza || scanareActiva.isNotEmpty()) return false
+            Live.scaneaza = true
+            s.cereri.add { e ->
+                val p = incepe(s, "viteza", R.string.pr_viteza, Elm.RITMURI.size * 15)
+                val l = prinde(p, "viteza") { try { e.testRitm(15) { k, t, c -> p.pas(k, t, c, System.currentTimeMillis()) } } finally { Live.scaneaza = false } }
+                val bun = Elm.alegeRitm(l); val obisnuit = l[0]
+                // alt reglaj doar daca e cu cel putin 15% mai rapid (sau daca cel obisnuit a avut goluri)
+                val ales = if (bun != null && bun.comenzi != Elm.RITMURI[0] && (obisnuit.esecuri > 0 || bun.ms <= obisnuit.ms * 0.85)) bun.comenzi else emptyList()
+                prinde(p, "viteza") { e.aplicaRitm(ales) }; s.st.reglaj = ales
+                s.jurnal("test viteza: " + l.joinToString("; ") { it.comenzi.joinToString(" ") + " " + it.ms + " ms, " + it.esecuri + " fara raspuns" } + " -> " + ales.ifEmpty { listOf("obisnuit") }.joinToString(" "))
+                termina(p, "viteza")
+                Handler(Looper.getMainLooper()).post { gata(l, ales) }
+            }
+            return true
+        }
+        fun reglajObisnuit() { val s = acum ?: return; s.st.reglaj = emptyList(); s.cereri.add { e -> e.aplicaRitm(emptyList()) } }
         fun raport(gata: (Fisa) -> Unit): Boolean {
             val s = acum ?: return false; if (Live.faza != Faza.ACTIV) return false
             Live.scaneaza = true
             s.cereri.add { e ->
-                s.scaneaza(e); JurnalObd.amanuntit = true
-                val f = try { Live.scaneaza = true; e.fisa(Live.acceptate ?: emptySet()) } finally { JurnalObd.amanuntit = false; Live.scaneaza = false }
+                val p = incepe(s, "raport", R.string.pr_raport, 45)
+                val f = prinde(p, "raport") {
+                    s.scaneaza(e, p, 45); JurnalObd.amanuntit = true
+                    try { Live.scaneaza = true; e.fisa(Live.acceptate ?: emptySet()) { k, t, c -> p.pas(5 + k, 5 + t, c, System.currentTimeMillis()) } } finally { JurnalObd.amanuntit = false; Live.scaneaza = false }
+                }
                 Handler(Looper.getMainLooper()).post { gata(f) }
             }
             return true
@@ -294,7 +331,8 @@ class ObdService : Service() {
             val s = acum ?: return false; if (Live.faza != Faza.ACTIV || (Live.v(Pid.SPEED) ?: 0.0) > 0) return false
             s.cereri.add { e ->
                 JurnalObd.amanuntit = true; s.jurnal("--- test Toyota")
-                val l = e.toyota(); s.jurnal("--- gata test Toyota")
+                val p = incepe(s, "toyota", R.string.pr_toyota, 26)
+                val l = prinde(p, "toyota") { e.toyota { k, t, c -> p.pas(k, t, c, System.currentTimeMillis()) } }; s.jurnal("--- gata test Toyota"); termina(p, "toyota")
                 Handler(Looper.getMainLooper()).post { gata(l.filter { !it.first.contains("AT") }.joinToString("\n") { it.first + "  →  " + it.second }) }
                 throw IOException("repornesc adaptorul dupa testul Toyota")
             }
@@ -309,9 +347,11 @@ class ObdService : Service() {
             scanareActiva = "…"
             s.cereri.add { e ->
                 JurnalObd.amanuntit = true; s.jurnal("--- scanare module")
-                val l = try { e.scanare { scanareActiva = it } } finally { scanareActiva = ""; s.jurnal("--- gata scanare module") }
+                val p = incepe(s, "module", R.string.pr_module, 1006)
+                val l = prinde(p, "module") { try { e.scanare { k, t, c -> scanareActiva = c; p.pas(k, t, c, System.currentTimeMillis()) } } finally { scanareActiva = ""; s.jurnal("--- gata scanare module") } }
                 val text = l.joinToString("\n") { it.first + "  →  " + it.second }
                 val f = try { java.io.File(s.getExternalFilesDir(null), "rapoarte").let { d -> d.mkdirs(); java.io.File(d, "scanare_" + java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date()) + ".txt").apply { writeText(text) } } } catch (x: Exception) { null }
+                termina(p, "module", f?.let { "rapoarte/" + it.name }, if (f == null) "fisierul nu s-a putut scrie" else null)
                 // pe ecran doar ce a raspuns cu date (fara NO DATA, erori sau comenzi pentru adaptor)
                 val bune = l.filter { (c, r) -> !c.contains(" AT") && r.isNotBlank() && r != "-" && Raspuns.eroare(r) == null && !r.contains("NO DATA") && !r.contains("ERROR") && !r.contains("UNABLE") && !r.trim().endsWith("?") }
                 Handler(Looper.getMainLooper()).post { gata(bune.joinToString("\n") { it.first + "  →  " + it.second }, f) }

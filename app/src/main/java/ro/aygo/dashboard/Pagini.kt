@@ -95,13 +95,16 @@ class PaginaDiagnoza(c: Context, private val st: Setari) : Pagina(c) {
     private val bIst = c.buton(s(R.string.istoric_erori)) { istoric = !istoric; semn = ""; tic() }
     private val bScan = c.buton(s(R.string.scaneaza), 0xFF0E7FB4.toInt(), Cul.ALB) { if (!ObdService.scaneazaAcum()) spune(mesajFaza(context)); istoric = false }
     private var semn = ""
+    private val inel = Inel(c).apply { visibility = GONE }
+    private val bCom = c.buton(s(R.string.com_buton)) { dialogComunicare(context) { spune(it) } }
     init {
         val a = coloana(0.32f, true)
         for ((p, t) in mici) { val x = LinearLayout(c).apply { orientation = VERTICAL; background = fundal(c, Cul.CARD); setPadding(c.ui(12), c.ui(8), c.ui(12), c.ui(6)); gravity = Gravity.CENTER_VERTICAL; addView(c.text(c.numePid(p.name), 14, Cul.STINS)); addView(t) }; a.addView(x, LayoutParams(-1, 0, 1f).apply { bottomMargin = c.ui(8) }) }
         a.addView(c.text(s(R.string.doar_citire), 14, Cul.STINS, true).apply { gravity = Gravity.CENTER; background = fundal(c, 0xFF1A212D.toInt()); setPadding(0, c.ui(10), 0, c.ui(10)) })
         val b = coloana(1f)
-        b.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; addView(titlu, LayoutParams(0, -2, 1f)); addView(bIst, LayoutParams(c.ui(170), c.ui(50))) })
+        b.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; addView(titlu, LayoutParams(0, -2, 1f)); addView(bCom, LayoutParams(c.ui(150), c.ui(50)).apply { rightMargin = c.ui(8) }); addView(bIst, LayoutParams(c.ui(170), c.ui(50))) })
         b.addView(teste.apply { setPadding(0, c.ui(6), 0, c.ui(8)) })
+        b.addView(inel, LayoutParams(-1, c.ui(150)).apply { bottomMargin = c.ui(8) })
         b.addView(ScrollView(c).apply { addView(corp) }, LayoutParams(-1, 0, 1f))
         teste.setOnClickListener { val ro = st.limba == "ro"; Live.stare?.let { x -> arataText(s(R.string.teste_titlu), x.teste.joinToString("\n") { (if (it.complet) "✓  " else "…  ") + Raport.numeTest(it.nume, ro) } + "\n\n" + s(R.string.teste_info)) } }
         b.addView(c.rand(bScan, c.buton(s(R.string.raport)) { raport() }, c.buton(s(R.string.srv), 0xFF3A1B1E.toInt(), Cul.ROSU, 0xFFFF8A80.toInt()) { Comenzi.deschide(context) { spune(it) } }))
@@ -113,6 +116,7 @@ class PaginaDiagnoza(c: Context, private val st: Setari) : Pagina(c) {
         if (Live.scaneaza) return
         if (!ObdService.raport { f ->
             val t = Raport.text(context, f, ro); val x = Raport.salveaza(c, t)
+            Live.progres?.let { ObdService.termina(it, "raport", "rapoarte/" + x.name) }
             if (isAttachedToWindow) arataText(s(R.string.raport), t + "\n" + s(R.string.salvat, x.path)) else spune(s(R.string.salvat, x.name))
         }) spune(mesajFaza(context)) else spune(s(R.string.raport_lucreaza))
     }
@@ -129,6 +133,9 @@ class PaginaDiagnoza(c: Context, private val st: Setari) : Pagina(c) {
     override fun tic() {
         for ((p, t) in mici) t.text = if (Live.neacceptat(p)) "N/A" else Live.v(p, 20000)?.let { Format.nr(it, p.zecimale) + " " + p.unitate } ?: "—"
         bScan.text = s(if (Live.scaneaza) R.string.scanez else R.string.scaneaza)
+        val vede = Live.progres != null
+        if ((inel.visibility == VISIBLE) != vede) inel.visibility = if (vede) VISIBLE else GONE
+        if (vede) inel.invalidate()
         val x = Live.stare
         teste.text = if (x == null) s(R.string.teste) + " —" else s(R.string.teste) + " " + x.teste.joinToString("   ") { Raport.numeScurt(it.nume, st.limba == "ro") + if (it.complet) " ✓" else " …" } + "   ⓘ"
         val acum = "$istoric ${Live.scanat} ${Live.memorate} ${Live.faza}"

@@ -76,7 +76,7 @@ fun main() {
     ts["2101"] = "610100076100"; ts["3E"] = "7E"; ts["1A80"] = "5A8001"; for (c in listOf("ATPC", "ATSP4", "ATSP5", "ATH1")) ts[c] = "OK"
     for (a in Elm.ADRESE) { ts["ATSH81%02XF1".format(a)] = "OK"; ts["ATIIA%02X".format(a)] = "OK" }
     val fs = Fals(ts); val es = Elm(fs); es.pauza = {}; val pas = ArrayList<String>()
-    val sc = es.scanare { pas.add(it) }
+    val sc = es.scanare { _, _, c -> pas.add(c) }
     verifica("scanare motor 2101", sc.first { it.first == "motor 2101" }.second, "610100076100")
     verifica("scanare pornire per modul", fs.trimise.count { it == "ATPC" }, 2 * Elm.ADRESE.size)
     verifica("scanare identificare", fs.trimise.count { it == "1A80" }, 2 * Elm.ADRESE.size)
@@ -108,6 +108,62 @@ fun main() {
     verifica("taiere: ralanti", Consum.taiereInjectie(0.0, 850.0, 10.6, 10.6, 0.02), false)
     verifica("l/100 la 50", Consum.la100(3.0, 50.0), 6.0)
     verifica("l/100 pe loc", Consum.la100(0.6, 2.0), null)
+    // inelul de progres: procent care nu scade, cat a trecut si cat mai e
+    val pr = Progres("Raport", 10, 0L)
+    verifica("progres 0", pr.procent, 0)
+    verifica("progres fara estimare", pr.ramas(500), null)
+    pr.pas(5, 10, "0601", 10000)
+    verifica("progres 50", pr.procent, 50)
+    verifica("progres ramas", pr.ramas(10000), 10000L)
+    verifica("progres ramas scade", pr.ramas(14000), 6000L)
+    pr.pas(6, 20, "050101", 12000)
+    verifica("progres nu scade", pr.procent, 50)
+    pr.pas(20, 20, "0906", 20000)
+    verifica("progres maxim 99 pana la sfarsit", pr.procent, 99)
+    pr.gata(21000, "rapoarte/raport.txt")
+    verifica("progres 100", pr.procent, 100)
+    verifica("progres durata", pr.trecut(99999), 21000L)
+    verifica("progres fisier", pr.fisier, "rapoarte/raport.txt")
+    verifica("progres din durata trecuta", Progres("x", 10, 0L, 60000).ramas(20000), 40000L)
+    val pe = Progres("x", 10, 0L); pe.pas(3, 10, "a", 1000); pe.gata(2000, esuat = "deconectat")
+    verifica("progres esuat nu arata 100", pe.procent, 30)
+    // linia de comunicare
+    verifica("linie 3", Linie.din("3")?.nume, "ISO 9141-2")
+    verifica("linie 3 viteza", Linie.din("A3")?.kbit, 10.4)
+    verifica("linie 3 fir", Linie.din("3")?.can, false)
+    verifica("linie 6", Linie.din("6")?.kbit, 500.0)
+    verifica("linie 6 can", Linie.din("6")?.can, true)
+    verifica("linie necunoscuta", Linie.din("?"), null)
+    // statistica pe comenzi: raspuns, nimic, timp
+    verifica("cheie cu numar", Statistica.cheie("010C1"), "010C")
+    verifica("cheie toyota", Statistica.cheie("21A3"), "21A3")
+    val fst = Fals(bine + mapOf("0105" to "NO DATA", "010C1" to "410C1AF8")); val est = Elm(fst)
+    est.comanda("ATRV"); est.comanda("0105"); est.comanda("0105"); est.comanda("010C1")
+    val mst = est.statistica.toate().toMap()
+    verifica("stat ATRV", mst["ATRV"]?.raspuns, 1)
+    verifica("stat nimic", mst["0105"]?.nimic, 2)
+    verifica("stat ori", mst["0105"]?.ori, 2)
+    verifica("stat cheie", mst["010C"]?.raspuns, 1)
+    try { est.comanda("0111", 50) } catch (x: IOException) { }
+    verifica("stat fara raspuns", est.statistica.toate().toMap()["0111"]?.nimic, 1)
+    // testul de viteza: incearca reglajele adaptorului si il alege pe cel mai rapid fara greseli
+    verifica("permis ATAT2", Elm.permisa("ATAT2"), true)
+    verifica("permis ATST19", Elm.permisa("ATST19"), true)
+    verifica("interzis ATAT3", Elm.permisa("ATAT3"), false)
+    verifica("interzis ATST1", Elm.permisa("ATST1"), false)
+    val rv = HashMap(bine); rv["010C1"] = "410C1AF8"; for (c in Elm.RITMURI.flatten()) rv[c] = "OK"
+    val fv = Fals(rv); val ev = Elm(fv); val pv = ArrayList<Int>()
+    val ritm = ev.testRitm(5) { f, t, _ -> pv.add(f * 100 / t) }
+    verifica("ritm toate reglajele", ritm.size, Elm.RITMURI.size)
+    verifica("ritm fara greseli", ritm.all { it.esecuri == 0 }, true)
+    verifica("ritm progres pana la capat", pv.last(), 100)
+    verifica("ritm doar permise", fv.trimise.all { Elm.permisa(it) }, true)
+    verifica("alege cel mai rapid", Elm.alegeRitm(listOf(Ritm(listOf("ATAT1"), 250, 0), Ritm(listOf("ATAT2"), 140, 0), Ritm(listOf("ATST0F"), 90, 2)))?.comenzi, listOf("ATAT2"))
+    verifica("alege nimic fara raspuns", Elm.alegeRitm(listOf(Ritm(listOf("ATAT2"), 140, 3))), null)
+    // reglajul ales se pune dupa ce masina raspunde si se scoate la reconectare
+    val fr = Fals(bine + mapOf("0100" to "4100BE3EB811", "0120" to "412080000000", "ATDPN" to "A3", "ATAT2" to "OK", "ATAT1" to "OK", "ATST32" to "OK", "ATPC" to "OK", "ATSPA3" to "OK")); val er = Elm(fr); er.reglaj = listOf("ATAT2")
+    er.ecu(); verifica("reglaj pus dupa 0100", fr.trimise.indexOf("ATAT2") > fr.trimise.indexOf("0100"), true)
+    er.ecu(); verifica("reglaj scos inainte de reconectare", fr.trimise.indexOf("ATST32") in 0 until fr.trimise.lastIndexOf("0100"), true)
     verifica("adrese scanare", Elm.ADRESE.all { Elm.permisa("ATSH81%02XF1".format(it)) && Elm.permisa("ATIIA%02X".format(it)) }, true)
     // raspunsuri reale de la Toyota Aygo 2006, 20.12.2026
     verifica("info 09", Fisa.masca("490001FC000000", 9), listOf(1, 2, 3, 4, 5, 6))

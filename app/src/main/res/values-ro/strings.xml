@@ -93,4 +93,25 @@
   <string name="jurnal_salvat">Salvat în rapoarte: %1$s. Îl găsești cu tableta la laptop, în Android/data/ro.aygo.dashboard/files/rapoarte.</string>
   <string name="ac_pornit">A/C pornit: se notează la fiecare citire, ca să vezi cât te costă clima.</string>
   <string name="ac_oprit">A/C oprit.</string>
+  <string name="pr_scanare">Scanare rapidă</string>
+  <string name="pr_raport">Raport complet</string>
+  <string name="pr_module">Scanare module</string>
+  <string name="pr_toyota">Test Toyota</string>
+  <string name="pr_viteza">Test viteză comunicare</string>
+  <string name="pr_trecut">Trecut %1$s</string>
+  <string name="pr_ramas">Rămas ≈ %1$s</string>
+  <string name="pr_calculez">Rămas: se calculează…</string>
+  <string name="pr_contact">Lasă contactul pus până termină</string>
+  <string name="pr_gata">✓ Gata în %1$s</string>
+  <string name="pr_salvat">Raport salvat: %1$s</string>
+  <string name="pr_oprit">Oprit: %1$s</string>
+  <string name="pr_inchide">Atinge ca să închizi</string>
+  <string name="pr_citesc">Citesc: %1$s</string>
+  <string name="com_titlu">Comunicare cu mașina</string>
+  <string name="com_buton">Comunicare</string>
+  <string name="com_test">Test viteză</string>
+  <string name="com_normal">Reglaj obișnuit</string>
+  <string name="com_normal_ok">Adaptorul revine la reglajul obișnuit.</string>
+  <string name="com_porneste">Testul de viteză a pornit: ~20 de secunde, vezi inelul din Diagnoză.</string>
+  <string name="inchide">Închide</string>
 </resources>

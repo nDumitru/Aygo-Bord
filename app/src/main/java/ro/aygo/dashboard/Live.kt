@@ -40,6 +40,13 @@ object Live {
     /** Cea mai mica tensiune vazuta in timpul ultimei porniri. */
     @Volatile var pornireVolt: Double? = null
     @Volatile var km = 0.0
+    /** Operatia lunga in curs sau terminata de curand (inelul din diagnoza); null = nimic de aratat. */
+    @Volatile var progres: ro.aygo.obd.Progres? = null
+    /** Toate comenzile trimise de la pornirea aplicatiei, peste reconectari. */
+    val statistica = ro.aygo.obd.Statistica()
+    /** Cum e legat adaptorul (Bluetooth clasic, LE, Wi-Fi) si cifra liniei cu masina (ATDPN). */
+    @Volatile var legatura = ""
+    @Volatile var linie = ""
     /** Consumul de acum, L/h, estimat si netezit; null cand nu se poate calcula. */
     @Volatile var lph: Double? = null
     @Volatile var inceput = 0L

@@ -94,4 +94,25 @@
   <string name="jurnal_salvat">Saved in reports: %1$s. With the tablet on a computer it is in Android/data/ro.aygo.dashboard/files/rapoarte.</string>
   <string name="ac_pornit">A/C on: noted with every reading, so you can see what the climate control costs.</string>
   <string name="ac_oprit">A/C off.</string>
+  <string name="pr_scanare">Quick scan</string>
+  <string name="pr_raport">Full report</string>
+  <string name="pr_module">Module scan</string>
+  <string name="pr_toyota">Toyota test</string>
+  <string name="pr_viteza">Communication speed test</string>
+  <string name="pr_trecut">Elapsed %1$s</string>
+  <string name="pr_ramas">Left ≈ %1$s</string>
+  <string name="pr_calculez">Left: estimating…</string>
+  <string name="pr_contact">Keep the ignition on until it finishes</string>
+  <string name="pr_gata">✓ Done in %1$s</string>
+  <string name="pr_salvat">Report saved: %1$s</string>
+  <string name="pr_oprit">Stopped: %1$s</string>
+  <string name="pr_inchide">Tap to close</string>
+  <string name="pr_citesc">Reading: %1$s</string>
+  <string name="com_titlu">Communication with the car</string>
+  <string name="com_buton">Link</string>
+  <string name="com_test">Speed test</string>
+  <string name="com_normal">Default timing</string>
+  <string name="com_normal_ok">The adapter goes back to its default timing.</string>
+  <string name="com_porneste">Speed test started: ~20 seconds, see the ring in Diagnosis.</string>
+  <string name="inchide">Close</string>
 </resources>

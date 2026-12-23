@@ -18,6 +18,11 @@ class Setari(c: Context) {
     /** Bordul se deschide singur dupa pornirea tabletei. */
     var laPornire: Boolean get() = p.getBoolean("laPornire", true); set(v) = scrie { putBoolean("laPornire", v) }
     var radioAuto: Boolean get() = p.getBoolean("radioAuto", true); set(v) = scrie { putBoolean("radioAuto", v) }
+    /** Reglajul adaptorului ales la testul de viteza (gol = cel obisnuit). */
+    var reglaj: List<String> get() = p.getString("reglaj", "")!!.split(' ').filter { it.isNotBlank() }; set(v) = scrie { putString("reglaj", v.joinToString(" ")) }
+    /** Cat a durat data trecuta o operatie lunga (pentru „cat mai e” la inceput). */
+    fun durata(k: String): Long? = p.getLong("durata_$k", 0).takeIf { it > 0 }
+    fun durata(k: String, ms: Long) = scrie { putLong("durata_$k", ms) }
     /** Clima (A/C) pornita, spus de sofer cu butonul de pe bord; se noteaza la fiecare citire. */
     var ac: Boolean get() = p.getBoolean("ac", false); set(v) = scrie { putBoolean("ac", v) }
     var sunet: Boolean get() = p.getBoolean("sunet", true); set(v) = scrie { putBoolean("sunet", v) }

@@ -20,6 +20,11 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
     var protocol = ""; private set
     var can = false; private set
     private var intarziat = false
+    /** Fiecare comanda trimisa: de cate ori, cu raspuns sau fara, in cat timp. */
+    @Volatile var statistica = Statistica()
+    /** Reglajul adaptorului ales la testul de viteza; se pune dupa ce masina raspunde. */
+    @Volatile var reglaj: List<String> = emptyList()
+    private var reglat = false
     /** Cat timp e adevarat, comanda in curs se abandoneaza. */
     @Volatile var oprit = false
 
@@ -30,11 +35,14 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
     private fun trimite(c: String, ms: Long): String {
         if (intarziat) { asteapta(1500); intarziat = false } // raspunsul vechi nu trebuie luat drept cel nou
         while (leg.citeste(0).isNotEmpty()) { }
+        val t0 = System.nanoTime()
         leg.scrie((c + "\r").toByteArray(Charsets.US_ASCII))
         val r = asteapta(ms)
-        if (r == null) { intarziat = true; jurnal("> $c   < (niciun raspuns in $ms ms)"); throw IOException("fara raspuns la $c") }
+        val dur = (System.nanoTime() - t0) / 1000000
+        if (r == null) { statistica.noteaza(c, false, dur); intarziat = true; jurnal("> $c   < (niciun raspuns in $ms ms)"); throw IOException("fara raspuns la $c") }
         var t = r.replace("\u0000", "").replace(">", "").trim()
         if (t.startsWith(c, true)) t = t.substring(c.length).trim() // ecou
+        statistica.noteaza(c, t.isNotEmpty() && !t.endsWith("?") && Raspuns.eroare(t) == null && !t.contains("NO DATA"), dur)
         jurnal("> $c   < " + t.replace(Regex("[\\r\\n]+"), " | "))
         return t
     }
@@ -75,6 +83,8 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
         // o sesiune moarta pe linia K se inchide, altfel adaptorul raspunde la nesfarsit NO DATA
         if (incercat) try { comanda("ATPC", 3000) } catch (e: IOException) { if (oprit) throw e }
         incercat = true
+        // reglajul mai rapid se scoate inainte de pornirea liniei, care are nevoie de timpii obisnuiti
+        if (reglat) { reglat = false; try { for (x in RITMURI[0]) comanda(x, 2000) } catch (e: IOException) { if (oprit) throw e } }
         if (!preferat && protocolStiut in "123456789ABC" && protocolStiut.length == 1) { preferat = true; comanda("ATSPA$protocolStiut", 3000) }
         val r = comanda("0100", 15000)
         if (Raspuns.eroare(r) != null) return null
@@ -85,6 +95,7 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
         protocolStiut = n
         can = n.isNotEmpty() && n[0] in "6789ABC"
         protocol = comanda("ATDP").trim().removePrefix("AUTO,").trim()
+        if (reglaj.isNotEmpty()) try { for (x in reglaj) comanda(x, 2000); reglat = true } catch (e: IOException) { if (oprit) throw e }
         return s
     }
 
@@ -114,13 +125,17 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
     private var faraNumar = false
 
     /** Fisa masinii si testele interne (modurile 05, 06, 09). Numai citire; pe linia K dureaza 10-20 de secunde. */
-    fun fisa(acc: Set<Int>): Fisa {
-        fun ia(c: String) = try { comanda(c, 6000) } catch (e: IOException) { if (oprit) throw e; "" }
+    fun fisa(acc: Set<Int>, progres: (Int, Int, String) -> Unit = { _, _, _ -> }): Fisa {
+        // totalul se afla pe parcurs (cate teste are masina); pana atunci se presupune cat la un motor obisnuit
+        var k = 0; var total = 40
+        fun ia(c: String): String { val r = try { comanda(c, 6000) } catch (e: IOException) { if (oprit) throw e; "" }; k++; progres(k, maxOf(total, k + 1), c); return r }
         val info = Fisa.masca(ia("0900"), 9)
         // unele masini anunta seria de sasiu, dar raspund doar la a doua incercare sau deloc
         val vin = if (2 in info) (1..2).firstNotNullOfOrNull { Fisa.text(ia("0902"), 2)?.takeIf { v -> v.length == 17 } } else null
-        val monitoare = if (can) emptyList() else Fisa.masca(ia("0600"), 6).take(12).flatMap { Fisa.monitor(ia("06%02X".format(it))) }
-        val sonde = if (can) emptyList() else (1..2).flatMap { o -> Fisa.masca(ia("0500%02X".format(o)), 5).filter { it <= 10 }.mapNotNull { t -> Fisa.sonda(ia("05%02X%02X".format(t, o))) } }
+        val m6 = if (can) emptyList() else Fisa.masca(ia("0600"), 6).take(12)
+        total = k + m6.size + (if (can) 0 else 2 + 16) + 4
+        val monitoare = m6.flatMap { Fisa.monitor(ia("06%02X".format(it))) }
+        val sonde = if (can) emptyList() else (1..2).flatMap { o -> Fisa.masca(ia("0500%02X".format(o)), 5).filter { it <= 10 }.also { total += it.size - 8 }.mapNotNull { t -> Fisa.sonda(ia("05%02X%02X".format(t, o))) } }
         val std = if (0x1C in acc) Raspuns.mesaje(ia("011C")).firstOrNull { it.size >= 3 && it[0] == 0x41 && it[1] == 0x1C }?.get(2) else null
         val km = if (0x21 in acc) Raspuns.valori(ia("0121"), listOf(Pid.DIST_MIL))[Pid.DIST_MIL]?.toInt() else null
         return Fisa(vin, if (4 in info) Fisa.text(ia("0904"), 4) else null, if (6 in info) Fisa.suma(ia("0906")) else null, std, km, monitoare, sonde)
@@ -130,9 +145,9 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
      * Incearca citirile proprii Toyota (serviciile 21 si 1A, numai citire), la calculatorul motorului si la bord (adresa 60).
      * Dupa ea adaptorul trebuie repornit, pentru ca protocolul si antetul raman schimbate.
      */
-    fun toyota(): List<Pair<String, String>> {
-        val l = ArrayList<Pair<String, String>>()
-        fun ia(c: String, cum: String): String { val r = try { comanda(c, 7000) } catch (e: IOException) { if (oprit) throw e; "-" }; l.add("$cum $c" to r.replace(Regex("[\\r\\n]+"), " ")); return r }
+    fun toyota(progres: (Int, Int, String) -> Unit = { _, _, _ -> }): List<Pair<String, String>> {
+        val l = ArrayList<Pair<String, String>>(); val total = TOYOTA_MOTOR.size + 12
+        fun ia(c: String, cum: String): String { val r = try { comanda(c, 7000) } catch (e: IOException) { if (oprit) throw e; "-" }; l.add("$cum $c" to r.replace(Regex("[\\r\\n]+"), " ")); progres(l.size, maxOf(total, l.size + 1), "$cum $c"); return r }
         // oglinda datelor standard, mastile urmatoare, apoi benzina (2F), consum (5E) si kilometraj (A6) in ambele servicii
         for (c in TOYOTA_MOTOR) ia(c, "motor")
         // bordul, daca asculta pe aceeasi linie: numai cereri de citire
@@ -153,20 +168,49 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
      */
     /** Asteptarea dintre module; in teste se scurteaza. */
     var pauza: (Long) -> Unit = { Thread.sleep(it) }
-    fun scanare(progres: (String) -> Unit): List<Pair<String, String>> {
+    fun scanare(progres: (Int, Int, String) -> Unit): List<Pair<String, String>> {
         val l = ArrayList<Pair<String, String>>()
         fun ia(c: String, cum: String, ms: Long = 4000): String { val r = try { comanda(c, ms) } catch (e: IOException) { if (oprit) throw e; "-" }; l.add("$cum $c" to r.replace(Regex("[\\r\\n]+"), " ")); return r }
         fun bun(r: String) = Raspuns.eroare(r) == null && Raspuns.mesaje(r).any { it.isNotEmpty() && it[0] != 0x7F }
         ia("ATH1", "motor")
-        for (i in 0..0xFF) { if (i % 16 == 0) progres("motor 21%02X".format(i)); ia("21%02X".format(i), "motor", 3000) }
-        for ((k, p) in listOf("ATSP5", "ATSP4").withIndex()) for (a in ADRESE) {
-            val cum = "modul %02X %s".format(a, if (k == 0) "rapid" else "lent"); progres(cum)
+        // un modul cere ~7 s (5,5 s de liniste pe linie), o citire Toyota ~0,3 s: modulele cantaresc cat 25 de citiri
+        val total = 256 + 2 * ADRESE.size * 25
+        for (i in 0..0xFF) { progres(i, total, "motor 21%02X".format(i)); ia("21%02X".format(i), "motor", 3000) }
+        for ((k, p) in listOf("ATSP5", "ATSP4").withIndex()) for ((j, a) in ADRESE.withIndex()) {
+            val cum = "modul %02X %s".format(a, if (k == 0) "rapid" else "lent"); progres(256 + (k * ADRESE.size + j) * 25, total, cum)
             ia("ATPC", cum); pauza(5500) // linia K uita pornirea dupa 5 s de liniste
             ia(p, cum); ia("ATH1", cum); if (k == 1) ia("ATIIA%02X".format(a), cum); ia("ATSH81%02XF1".format(a), cum)
             if (bun(ia("3E", cum, 7000))) { ia("1A80", cum, 5000); ia("2101", cum, 5000) }
         }
+        progres(total, total, "gata")
         return l
     }
+
+    /**
+     * Testul de viteza: aceeasi cerere (turatia) de [ori] ori cu fiecare reglaj din [RITMURI].
+     * Reglajele schimba doar cat asteapta adaptorul dupa raspuns; masinii i se cere numai turatia.
+     */
+    fun testRitm(ori: Int, progres: (Int, Int, String) -> Unit): List<Ritm> {
+        val l = ArrayList<Ritm>(); val total = RITMURI.size * ori; var k = 0
+        val cer = if (can || faraNumar) "010C" else "010C1"
+        try {
+            for (v in RITMURI) {
+                for (x in v) comanda(x, 2000)
+                var ms = 0L; var gres = 0
+                repeat(ori) {
+                    val t0 = System.nanoTime()
+                    val r = try { comanda(cer, 3000) } catch (e: IOException) { if (oprit) throw e; "" }
+                    ms += (System.nanoTime() - t0) / 1000000
+                    if (Raspuns.valori(r, listOf(Pid.RPM)).isEmpty()) gres++
+                    k++; progres(k, total, v.joinToString(" ") + " · " + cer)
+                }
+                l.add(Ritm(v, ms / ori, gres))
+            }
+        } finally { reglat = true }
+        return l
+    }
+    /** Pune reglajul ales (gol = cel obisnuit) si il tine minte pentru reconectari. */
+    fun aplicaRitm(c: List<String>) { reglaj = c; for (x in RITMURI[0] + c) comanda(x, 2000); reglat = true }
 
     fun tensiune(): Double? = Raspuns.tensiune(comanda("ATRV", 2000))
     fun stare(): Stare0101? = Stare0101.din(comanda("0101"))
@@ -192,9 +236,13 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
         private val TOYOTA = setOf("2100", "2101", "2112", "2129", "1A80") + TOYOTA_MOTOR
         /** Doar citire: serviciile 21 si 1A (citire Toyota), 3E (prezenta), modurile 01, 02, 03, 05, 06, 07, 09, 0A si comenzi pentru adaptor. */
         /** Adresele incercate la scanare: motor, cutie, ABS, caroserie, airbag, bord, imobilizator, climatizare. */
+        /** Reglajele incercate la testul de viteza; primul e cel obisnuit al adaptorului. ATST = asteptare in pasi de 4 ms. */
+        val RITMURI = listOf(listOf("ATAT1", "ATST32"), listOf("ATAT2", "ATST32"), listOf("ATAT0", "ATST19"), listOf("ATAT0", "ATST0F"))
+        /** Cel mai rapid reglaj la care masina a raspuns de fiecare data; null daca niciunul. */
+        fun alegeRitm(l: List<Ritm>): Ritm? = l.filter { it.esecuri == 0 }.minByOrNull { it.ms }
         val ADRESE = listOf(0x10, 0x11, 0x18, 0x28, 0x29, 0x40, 0x58, 0x60, 0x61, 0x62, 0x70, 0x74, 0x7C, 0x90, 0xE0)
         private val SCANARE = ADRESE.flatMap { listOf("ATSH81%02XF1".format(it), "ATIIA%02X".format(it)) }.toSet() + setOf("ATH1", "3E")
-        fun permisa(c: String) = c in SCANARE || Regex("21[0-9A-F]{2}|1A[89][0-9A-F]").matches(c) || c in AT || Regex("ATSPA[1-9A-C]").matches(c) || c in setOf("03", "07", "0A") || c in TOYOTA || Regex("(01|02|05|06|09)([0-9A-F]{2}){1,6}").matches(c) || Regex("01[0-9A-F]{2}1").matches(c)
+        fun permisa(c: String) = c in SCANARE || Regex("21[0-9A-F]{2}|1A[89][0-9A-F]").matches(c) || c in AT || Regex("ATSPA[1-9A-C]").matches(c) || c in setOf("03", "07", "0A") || c in TOYOTA || Regex("(01|02|05|06|09)([0-9A-F]{2}){1,6}").matches(c) || Regex("01[0-9A-F]{2}1").matches(c) || Regex("ATAT[012]|ATST[0-9A-F]{2}").matches(c)
     }
 }
 class EcuTace(m: String) : IOException(m)
