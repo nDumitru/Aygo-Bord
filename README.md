@@ -29,6 +29,9 @@ Două servicii separate: `ObdService` și `RadioService`. Dacă unul cade, celă
 - **Raport**, **Scanare module (doar citire)**: cu cerc de progres, timp trecut și rămas.
 - **Doar ascultare**: tableta ascultă ce întreabă alt program (de ex. Techstream, pe un cablu Y) și nu trimite nimic.
 - **Comunicare**: ce comenzi primesc răspuns, de câte ori, în cât timp, și ce a învățat despre citirile Toyota.
+- **Tendințe** (Istoric → Tendințe): drum cu drum, încărcarea bateriei în mers, corecția de benzină, consumul, ralantiul la cald,
+  stabilitatea lui și timpul de încălzire; media pe 30 de zile, cât se schimbă pe lună și dreapta de tendință pe grafic.
+  Fiecare are verdict (bine / de urmărit / de verificat) și explicația, ca să vezi din timp o baterie, un termostat sau o sondă care slăbesc.
 
 ## Siguranță
 

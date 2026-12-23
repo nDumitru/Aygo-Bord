@@ -146,4 +146,13 @@
   <string name="r_prag_sb">lean → rich threshold</string>
   <string name="r_comutare_bs">rich → lean switch time</string>
   <string name="r_comutare_sb">lean → rich switch time</string>
+  <string name="tendinte">Trends</string><string name="t_fara">No trips with this measurement yet</string><string name="t_luna">%1$s/month</string><string name="t_drumuri">%1$d trips</string><string name="t_ultim">last %1$s</string><string name="t_putine">the trend appears from %1$d trips over a week</string>
+  <string name="t_bine">good</string><string name="t_urmareste">worth watching</string><string name="t_problema">have it checked</string>
+  <string name="t_consum">Fuel use</string><string name="t_incarcare">Battery charging while driving</string><string name="t_corectie">Fuel correction (STFT+LTFT)</string><string name="t_ralanti">Warm idle</string><string name="t_stabil">Idle steadiness</string><string name="t_incalzire">Warm-up to 80 °C</string>
+  <string name="t_consum_i">Litres per 100 km on trips over 2 km, estimated from the intake air and corrected with fill-ups. If it climbs week after week on the same kind of trip: tyre pressure, air filter, spark plugs or a lazy O2 sensor.</string>
+  <string name="t_incarcare_i">Average voltage with the engine above 1200 rpm. Normal is 13.5–14.7 V. If it slowly drops month after month: belt, alternator or terminals; below 13.2 V the battery no longer charges well.</string>
+  <string name="t_corectie_i">How much fuel the engine computer adds or removes, with the engine warm. Near 0%% is ideal, ±10%% is worth watching. Drifting positive: an air leak or a dirty air-flow sensor; negative: a dripping injector or too much fuel pressure.</string>
+  <string name="t_ralanti_i">Average engine speed standing still, warm. On the Aygo 1.0 it is around 850–900 rpm (a little more with A/C). If it creeps up or down over time: a dirty throttle or an air leak.</string>
+  <string name="t_stabil_i">How much the idle speed wobbles (deviation, in rpm). Under 40 is calm; over 60 the engine is limping: plugs, coils, a dirty throttle or engine mounts.</string>
+  <string name="t_incalzire_i">Minutes from a cold start (below 50 °C) to 80 °C. Winter takes longer. Always over 15 minutes usually means a thermostat stuck open: higher fuel use and a weak cabin heater.</string>
 </resources>

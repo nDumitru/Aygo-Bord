@@ -271,6 +271,34 @@ fun main() {
     val k = Elm(Fals(bine + mapOf("0100" to "4100BE3EA812", "ATDPN" to "A6", "010C0D" to "NO DATA", "010C" to "410C0E60", "010D" to "410D00"))); k.porneste(); k.ecu()
     verifica("CAN", k.can, true); verifica("cereri separate", k.citeste(listOf(Pid.RPM, Pid.SPEED)), mapOf(Pid.RPM to 920.0, Pid.SPEED to 0.0))
     verifica("contact luat", Elm(Fals(bine + ("0100" to "SEARCHING...\rUNABLE TO CONNECT"))).let { it.porneste(); it.ecu() }, null)
+    // tendintele, drum cu drum
+    val zi = 24L * 3600 * 1000; val azi = 100 * zi
+    verifica("tendinta gol", Tendinta.evolutie(emptyList(), azi), null)
+    val inc = (0 until 10).map { Punct(azi - (9 - it) * 3 * zi, 14.0 - it * 0.01) } // 27 de zile, scade 0,1 V pe luna
+    val evi = Tendinta.evolutie(inc, azi)!!
+    verifica("tendinta n", evi.n, 10)
+    verifica("tendinta ultim", evi.ultim, 13.91)
+    verifica("tendinta pe luna", Math.round(evi.peLuna!! * 1000), -100L)
+    verifica("tendinta dreapta la ultim", Math.round(evi.dreapta(azi)!! * 100), 1391L)
+    verifica("incarcare buna", Tendinta.verdict(Urma.INCARCARE, evi), 0)
+    verifica("prea putine pentru pe luna", Tendinta.evolutie(inc.take(4), azi)!!.peLuna, null)
+    verifica("prea apropiate pentru pe luna", Tendinta.evolutie((0 until 6).map { Punct(azi - it * 3600000L, 14.0) }, azi)!!.peLuna, null)
+    verifica("media doar ultimele 30 zile", Tendinta.evolutie(listOf(Punct(azi - 60 * zi, 20.0), Punct(azi - zi, 5.0), Punct(azi, 7.0)), azi)!!.medie30, 6.0)
+    verifica("media cand nu e nimic recent", Tendinta.evolutie(listOf(Punct(azi - 90 * zi, 5.0), Punct(azi - 60 * zi, 9.0)), azi)!!.medie30, 9.0)
+    fun ev(v: Double, luna: Double? = null) = Evolutie(10, v, v, luna, null, null)
+    verifica("incarcare slaba", Tendinta.verdict(Urma.INCARCARE, ev(13.0)), 1)
+    verifica("incarcare rea", Tendinta.verdict(Urma.INCARCARE, ev(12.6)), 2)
+    verifica("supraincarcare", Tendinta.verdict(Urma.INCARCARE, ev(15.4)), 2)
+    verifica("incarcare care scade", Tendinta.verdict(Urma.INCARCARE, ev(13.8, -0.3)), 1)
+    verifica("corectie buna", Tendinta.verdict(Urma.CORECTIE, ev(2.0, 0.5)), 0)
+    verifica("corectie care fuge", Tendinta.verdict(Urma.CORECTIE, ev(6.0, 4.0)), 1)
+    verifica("corectie mare", Tendinta.verdict(Urma.CORECTIE, ev(-16.0)), 2)
+    verifica("ralanti bun", Tendinta.verdict(Urma.RALANTI, ev(870.0)), 0)
+    verifica("ralanti mare", Tendinta.verdict(Urma.RALANTI, ev(1050.0)), 1)
+    verifica("ralanti instabil", Tendinta.verdict(Urma.STABILITATE, ev(76.0)), 1)
+    verifica("incalzire lunga", Tendinta.verdict(Urma.INCALZIRE, ev(18.0)), 1)
+    verifica("consum care urca", Tendinta.verdict(Urma.CONSUM, ev(6.0, 0.9)), 1)
+    verifica("consum stabil", Tendinta.verdict(Urma.CONSUM, ev(6.0, 0.2)), 0)
     // protocol strain: nu se pretinde ELM327
     val strain = try { Elm(Fals(mapOf("ATZ" to "\u0001\u0002", "ATI" to "\u0001", "ATE0" to "\u0003"))).porneste(); "acceptat" } catch (x: AdaptorNecunoscut) { "refuzat" }
     verifica("adaptor strain", strain, "refuzat")

@@ -145,4 +145,13 @@
   <string name="r_prag_sb">prag sărac → bogat</string>
   <string name="r_comutare_bs">trecere bogat → sărac</string>
   <string name="r_comutare_sb">trecere sărac → bogat</string>
+  <string name="tendinte">Tendințe</string><string name="t_fara">Încă nu sunt drumuri cu această măsurătoare</string><string name="t_luna">%1$s/lună</string><string name="t_drumuri">%1$d drumuri</string><string name="t_ultim">ultimul %1$s</string><string name="t_putine">tendința apare de la %1$d drumuri pe o săptămână</string>
+  <string name="t_bine">bine</string><string name="t_urmareste">de urmărit</string><string name="t_problema">de verificat la service</string>
+  <string name="t_consum">Consum</string><string name="t_incarcare">Încărcare baterie în mers</string><string name="t_corectie">Corecție benzină (STFT+LTFT)</string><string name="t_ralanti">Ralanti la cald</string><string name="t_stabil">Stabilitatea ralantiului</string><string name="t_incalzire">Încălzire până la 80 °C</string>
+  <string name="t_consum_i">Litri la 100 km pe drumurile de peste 2 km, estimat din aerul aspirat și corectat cu plinurile. Dacă urcă săptămână de săptămână la același fel de drum: presiunea în roți, filtrul de aer, bujiile sau o sondă lambda leneșă.</string>
+  <string name="t_incarcare_i">Tensiunea medie cu motorul peste 1200 rpm. Normal 13,5–14,7 V. Dacă scade încet de la o lună la alta: cureaua, alternatorul sau bornele; sub 13,2 V bateria nu se mai încarcă bine.</string>
+  <string name="t_corectie_i">Cât adaugă sau scoate calculatorul din benzină, la motorul cald. Lângă 0%% e ideal, ±10%% e de urmărit. Dacă fuge spre plus: aer fals pe galerie sau senzorul de aer murdar; spre minus: injector care picură sau presiune prea mare.</string>
+  <string name="t_ralanti_i">Turația medie pe loc, cu motorul cald. La Aygo 1.0 e în jur de 850–900 rpm (puțin mai mult cu A/C). Dacă urcă sau coboară în timp: clapeta murdară sau aer fals.</string>
+  <string name="t_stabil_i">Cât tremură turația la ralanti (abaterea, în rpm). Sub 40 e liniștit; peste 60 motorul „șchiopătează”: bujii, bobine, clapetă murdară sau suporți de motor.</string>
+  <string name="t_incalzire_i">Minute de la pornirea cu motorul rece (sub 50 °C) până la 80 °C. Iarna durează mai mult. Peste 15 minute, mereu, înseamnă de obicei un termostat rămas deschis: consum mai mare și încălzire slabă în habitaclu.</string>
 </resources>

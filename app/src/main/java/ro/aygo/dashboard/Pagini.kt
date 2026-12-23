@@ -190,16 +190,35 @@ class PaginaIstoric(c: Context) : Pagina(c) {
     }
     private val taste = LinearLayout(c).apply { isBaselineAligned = false }
     private val bComp = c.buton(s(R.string.compara)) { compar = !compar; if (!compar) alDoilea = null; arata() }
+    // tendintele: in loc de deplasari, cele 6 urme, drum cu drum
+    private var tend = false
+    private var urme: Map<Urma, List<Punct>> = emptyMap()
+    private var urma = Urma.INCARCARE
+    private val ordine = listOf(Urma.INCARCARE, Urma.CORECTIE, Urma.CONSUM, Urma.RALANTI, Urma.STABILITATE, Urma.INCALZIRE)
+    private val titluSt = c.text(s(R.string.deplasari), 18, gros = true)
+    private val adT = adaptor({ ordine }) { u, t ->
+        val e = Tendinta.evolutie(urme[u].orEmpty(), System.currentTimeMillis())
+        val v = e?.let { Tendinta.verdict(u, it) }
+        t.text = numeUrma(u) + "\n" + (if (e == null) s(R.string.t_fara) else valoare(u, e.medie30) + (e.peLuna?.let { "  ·  " + s(R.string.t_luna, (if (it > 0) "+" else "") + valoare(u, it)) } ?: "") + "  " + listOf("✓", "⚠", "⚠⚠")[v!!])
+        t.textSize = 0f; t.setTextSize(0, context.u(17)); t.setTextColor(if (u == urma) Cul.ALB else when (v) { 1 -> Cul.GALBEN; 2 -> Cul.ROSU; else -> Cul.TEXT })
+    }
+    private val listaD = lista(ad)
+    private val listaT = lista(adT).apply { visibility = GONE; setOnItemClickListener { _, _, i, _ -> urma = ordine[i]; arataTend() } }
+    private val randJos = LinearLayout(c)
+    private val bTend = c.buton(s(R.string.tendinte)) { tend = !tend; if (tend) greu({ UrmeDrum.toate(context) }) { urme = it; arataTend() }; arata() }
     init {
         val a = coloana(0.42f)
-        a.addView(c.text(s(R.string.deplasari), 18, gros = true))
-        a.addView(lista(ad).apply { setOnItemClickListener { _, _, i, _ -> if (compar && ales != null && drumuri[i].id != ales!!.id) alDoilea = drumuri[i] else { ales = drumuri[i]; alDoilea = null }; arata() } }, LayoutParams(-1, 0, 1f))
+        a.addView(titluSt)
+        a.addView(listaD.apply { setOnItemClickListener { _, _, i, _ -> if (compar && ales != null && drumuri[i].id != ales!!.id) alDoilea = drumuri[i] else { ales = drumuri[i]; alDoilea = null }; arata() } }, LayoutParams(-1, 0, 1f))
+        a.addView(listaT, LayoutParams(-1, 0, 1f))
+        a.addView(bTend, LayoutParams(-1, -2).apply { topMargin = c.ui(8) })
         val b = coloana(1f)
         b.addView(stat)
         b.addView(graf, LayoutParams(-1, 0, 1f))
         for (n in listOf("RPM", "SPEED", "COOLANT", "LOAD", "STFT", "LTFT", "O2S1", "volt")) taste.addView(c.text(c.numePid(n), 13).apply { tag = n; gravity = Gravity.CENTER; maxLines = 2; setOnClickListener { if (!param.remove(n)) { if (param.size == 4) param.remove(param.first()); param.add(n) }; arata() } }, LayoutParams(0, c.ui(44), 1f).apply { rightMargin = c.ui(4) })
         b.addView(taste, LayoutParams(-1, -2).apply { bottomMargin = c.ui(8) })
-        b.addView(c.rand(bComp, c.buton("CSV") { ales?.let { d -> greu({ baza.exporta(d).path }) { spune(s(R.string.salvat, it)) } } }, c.buton(s(R.string.sterge), cul = 0xFFFF8A80.toInt()) { ales?.let { d -> intreaba(s(R.string.sterge), zi.format(Date(d.inceput)), R.string.sterge) { baza.stergeDrum(d.id); ales = null; incarca() } } }))
+        b.addView(randJos)
+        randJos.addView(c.rand(bComp, c.buton("CSV") { ales?.let { d -> greu({ baza.exporta(d).path }) { spune(s(R.string.salvat, it)) } } }, c.buton(s(R.string.sterge), cul = 0xFFFF8A80.toInt()) { ales?.let { d -> intreaba(s(R.string.sterge), zi.format(Date(d.inceput)), R.string.sterge) { baza.stergeDrum(d.id); ales = null; incarca() } } }), LayoutParams(-1, -2))
         incarca()
     }
     private var gata = false
@@ -207,14 +226,32 @@ class PaginaIstoric(c: Context) : Pagina(c) {
     /** Citirile mari se fac in fundal, ca ecranul sa nu se opreasca. */
     private fun <T> greu(f: () -> T, g: (T) -> Unit) { Thread { try { val x = f(); post { if (!gata) g(x) } } catch (e: Exception) { JurnalObd.scrie(context, "istoric: $e") } }.start() }
     private fun incarca() = greu({ baza.drumuri() }) { drumuri = it; if (ales == null) ales = it.firstOrNull(); arata() }
+    private fun numeUrma(u: Urma) = s(when (u) { Urma.CONSUM -> R.string.t_consum; Urma.INCARCARE -> R.string.t_incarcare; Urma.CORECTIE -> R.string.t_corectie; Urma.RALANTI -> R.string.t_ralanti; Urma.STABILITATE -> R.string.t_stabil; Urma.INCALZIRE -> R.string.t_incalzire })
+    private fun valoare(u: Urma, v: Double) = Format.nr(v, u.zecimale) + " " + u.unitate
+    private fun arataTend() {
+        adT.notifyDataSetChanged()
+        val p = urme[urma].orEmpty(); val acum = System.currentTimeMillis(); val e = Tendinta.evolutie(p, acum)
+        val info = s(when (urma) { Urma.CONSUM -> R.string.t_consum_i; Urma.INCARCARE -> R.string.t_incarcare_i; Urma.CORECTIE -> R.string.t_corectie_i; Urma.RALANTI -> R.string.t_ralanti_i; Urma.STABILITATE -> R.string.t_stabil_i; Urma.INCALZIRE -> R.string.t_incalzire_i })
+        stat.text = if (e == null) numeUrma(urma) + "\n" + info else numeUrma(urma) + ": " + s(listOf(R.string.t_bine, R.string.t_urmareste, R.string.t_problema)[Tendinta.verdict(urma, e)]) +
+            "  ·  " + s(R.string.t_drumuri, e.n) + "  ·  " + s(R.string.t_ultim, valoare(urma, e.ultim)) + (if (e.peLuna == null) "  ·  " + s(R.string.t_putine, Tendinta.MIN_PUNCTE) else "") + "\n" + info
+        graf.zile = true; graf.minim = urma.scara
+        graf.dreapta = if (p.size >= 2) e?.let { x -> x.dreapta(p.first().t)?.let { a -> x.dreapta(p.last().t)?.let { b -> a to b } } } else null
+        graf.gol = s(R.string.t_fara)
+        graf.arata(listOf(Grafic.Linie(numeUrma(urma), urma.unitate, p.map { it.t }.toLongArray(), p.map { it.v }.toDoubleArray())))
+    }
     private fun arata() {
+        listaD.visibility = if (tend) GONE else VISIBLE; listaT.visibility = if (tend) VISIBLE else GONE
+        taste.visibility = listaD.visibility; randJos.visibility = listaD.visibility
+        titluSt.text = s(if (tend) R.string.tendinte else R.string.deplasari); bTend.text = s(if (tend) R.string.deplasari else R.string.tendinte)
+        if (tend) { arataTend(); return }
+        graf.zile = false; graf.dreapta = null; graf.gol = s(R.string.alege_drum)
         ad.notifyDataSetChanged()
         bComp.text = s(if (compar) R.string.renunta else R.string.compara)
         for (i in 0 until taste.childCount) { val t = taste.getChildAt(i) as TextView; val x = param.indexOf(t.tag); t.background = fundal(context, if (x >= 0) 0xFF123248.toInt() else 0xFF1C2432.toInt(), if (x >= 0) Grafic.CULORI[x] else Cul.MARG, 6) }
         val d = ales ?: run { stat.text = s(R.string.fara_drumuri); graf.arata(emptyList()); return }
         val e = alDoilea; val pr = if (e != null) param.take(2) else param.toList()
         greu({ Triple(baza.serie(d.id, pr), e?.let { baza.serie(it.id, pr) }, Analiza.drum(baza.serie(d.id, Analiza.COLOANE, 20000))) }) { (x, y, an) ->
-            if (ales?.id != d.id || alDoilea?.id != e?.id) return@greu
+            if (tend || ales?.id != d.id || alDoilea?.id != e?.id) return@greu
             fun linii(q: ro.aygo.date.Serie, semn: String) = pr.mapIndexed { i, n -> Grafic.Linie(context.numePid(n) + semn, unitate(n), if (e == null) q.t else LongArray(q.t.size) { q.t[it] - q.t[0] }, q.v[i]) }
             graf.arata(linii(x, if (e == null) "" else " 1") + (y?.let { linii(it, " 2") } ?: emptyList()))
             stat.text = if (e != null) "1: ${zi.format(Date(d.inceput))}   ·   2: ${zi.format(Date(e.inceput))}" else rezumat(d) + analiza(an)
