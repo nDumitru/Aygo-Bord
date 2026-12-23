@@ -114,4 +114,18 @@
   <string name="com_normal_ok">Adaptorul revine la reglajul obișnuit.</string>
   <string name="com_porneste">Testul de viteză a pornit: ~20 de secunde, vezi inelul din Diagnoză.</string>
   <string name="inchide">Închide</string>
+  <string name="pr_invatare">Învățare completă</string>
+  <string name="com_invata">Învățare completă</string>
+  <string name="inv_porneste">Învățarea a pornit: ~3–4 minute. Lasă mașina pe loc, cu contactul pus.</string>
+  <string name="inv_pe_loc">Învățarea se face numai cu mașina pe loc și fără altă scanare în curs.</string>
+  <string name="inv_titlu">Învățare completă?</string>
+  <string name="inv_text">Aplicația încă nu și-a făcut harta mașinii. În ~3–4 minute află singură, numai prin citire:
+
+• pe ce linii răspunde mașina și cât de repede
+• ce comenzi nu răspund niciodată (nu le mai întreabă)
+• ce citiri proprii Toyota (21xx) are motorul
+• cel mai rapid reglaj al adaptorului
+
+Apoi, în mers, învață singură ce înseamnă citirile Toyota. Mașina trebuie să stea pe loc, cu contactul pus.</string>
+  <string name="mai_tarziu">Mai târziu</string>
 </resources>

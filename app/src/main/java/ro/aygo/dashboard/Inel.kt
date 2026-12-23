@@ -8,6 +8,8 @@ import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.widget.ScrollView
 import android.widget.TextView
+import ro.aygo.date.Baza
+import ro.aygo.obd.Corelare
 import ro.aygo.obd.Elm
 import ro.aygo.obd.Linie
 import ro.aygo.obd.Pid
@@ -102,8 +104,37 @@ class Inel(c: Context) : Panza(c) {
     }
 }
 
-/** Fereastra „Comunicare”: adaptorul, linia cu masina, viteza si cum a raspuns fiecare comanda. */
+/** Fereastra „Comunicare”: profilul invatat se analizeaza intai pe un fir separat (corelarea poate dura o secunda). */
 fun dialogComunicare(a: Context, spune: (String) -> Unit) {
+    val h = android.os.Handler(android.os.Looper.getMainLooper())
+    Thread { val t = try { textInvatat(a) } catch (x: Exception) { "" }; h.post { dialogComunicare(a, spune, t) } }.start()
+}
+
+/** Profilul masinii si ce s-a aflat din citirile Toyota observate in mers. */
+private fun textInvatat(a: Context): String {
+    val st = Setari(a); val ro = st.limba == "ro"
+    fun t(x: String, y: String) = if (ro) x else y
+    val p = st.profil ?: return t("PROFILUL MAȘINII\n  încă neînvățat: apasă „Învățare completă” (~3 min, mașina pe loc, contactul pus)\n\n", "CAR PROFILE\n  not learned yet: press “Full learning” (~3 min, car stopped, ignition on)\n\n")
+    val sb = StringBuilder(t("PROFILUL MAȘINII (învățat ", "CAR PROFILE (learned ") + java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(java.util.Date(p.t)) + ")\n")
+    sb.append(t("  Linii: ", "  Lines: ")).append(p.linii.entries.joinToString("  ·  ") { (k, v) -> (Linie.din(k)?.let { it.nume.removePrefix("ISO ").substringBefore(" KWP") + (if (k == "4") " 5b" else if (k == "5") " fast" else "") } ?: k) + ": " + (v?.let { "✓ " + durataScurta(it) } ?: "—") }).append("\n")
+    if (p.tacute.isNotEmpty()) sb.append(t("  Nu răspund niciodată (nu le mai întreb): ", "  Never answer (no longer asked): ")).append(p.tacute.joinToString(", ")).append("\n")
+    sb.append(t("  Citiri Toyota: ", "  Toyota reads: ")).append(if (p.toyota.isEmpty()) "—" else p.toyota.entries.joinToString("  ") { "21%02X(%d)".format(it.key, it.value) })
+    if (p.oglinda) sb.append(t("\n  (2100–217F repetă valorile standard)", "\n  (2100–217F mirror the standard values)"))
+    p.calibrare?.let { sb.append(t("\n  Calibrare: ", "\n  Calibration: ")).append(it) }
+    sb.append("\n\n").append(t("CE AM ÎNVĂȚAT DIN CITIRILE TOYOTA", "WHAT THE TOYOTA READS MEAN")).append("\n")
+    if (p.toyota.isEmpty()) return sb.append("  —\n\n").toString()
+    val b = Baza.ia(a); val n = b.numarToyota(); var ceva = false
+    for (id in p.toyota.keys) {
+        val g = Corelare.cauta(id, b.probeToyota(id))
+        sb.append("  21%02X: %d/%d ".format(id, n[id] ?: 0, ObdService.OBSERVARI)).append(t("probe", "samples")).append("\n")
+        for (x in g.take(4)) { ceva = true; sb.append(if (x.sigur) "    ✓ " else "    ? ").append(x.text().substringAfter(' ').replace(x.ce, if (x.ce == "AC") "A/C" else a.numePid(x.ce))).append("\n") }
+    }
+    if (!ceva) sb.append(t("  nimic sigur încă: se strâng probe în mers (~10–15 min cu motorul pornit)\n", "  nothing certain yet: samples are collected while driving (~10–15 min with the engine running)\n"))
+    sb.append(t("  ✓ = sigur (r ≥ 0,99, 100+ probe) · ? = probabil\n\n", "  ✓ = certain (r ≥ 0.99, 100+ samples) · ? = likely\n\n"))
+    return sb.toString()
+}
+
+private fun dialogComunicare(a: Context, spune: (String) -> Unit, invatat: String) {
     val ro = Setari(a).limba == "ro"; val c = Setari.inLimba(a)
     fun t(x: String, y: String) = if (ro) x else y
     val l = Live.statistica.toate().sortedByDescending { it.second.ori }
@@ -127,7 +158,8 @@ fun dialogComunicare(a: Context, spune: (String) -> Unit) {
         sb.append("  ").append(t("O valoare de la motor: ~$ms ms  →  ~${"%.1f".format(Locale.ROOT, 1000.0 / ms).replace('.', if (ro) ',' else '.')} valori pe secundă", "One value from the engine: ~$ms ms  →  ~${"%.1f".format(Locale.ROOT, 1000.0 / ms)} values per second")).append("\n")
         l.firstOrNull { it.first == "ATRV" }?.let { sb.append("  ").append(t("Adaptorul singur (ATRV): ~${it.second.medMs} ms; restul e linia și calculatorul motorului.", "Adapter alone (ATRV): ~${it.second.medMs} ms; the rest is the line and the engine computer.")).append("\n") }
     } else sb.append("  ").append(t("încă nimic: conectează-te la mașină", "nothing yet: connect to the car")).append("\n")
-    sb.append("\n").append(t("COMENZI (de la pornirea aplicației)", "COMMANDS (since the app started)")).append("\n")
+    sb.append("\n").append(invatat)
+    sb.append(t("COMENZI (de la pornirea aplicației)", "COMMANDS (since the app started)")).append("\n")
     sb.append(String.format(Locale.ROOT, "  %-7s %-24s %5s %5s %5s %6s\n", t("cmd", "cmd"), t("ce este", "what"), t("ori", "times"), "✓", "✗", "ms"))
     for ((k, m) in l) {
         val d = ceEste(a, k, ro).take(24)
@@ -139,11 +171,19 @@ fun dialogComunicare(a: Context, spune: (String) -> Unit) {
     sb.append("\n").append(t("✓ = a răspuns cu date · ✗ = NO DATA, eroare sau tăcere · ms = timpul mediu dus-întors.", "✓ = answered with data · ✗ = NO DATA, error or silence · ms = average round trip."))
     val tv = TextView(a).apply { text = sb; typeface = Typeface.MONOSPACE; setTextSize(0, a.u(14)); setTextColor(Cul.TEXT); setPadding(a.ui(20), a.ui(10), a.ui(20), a.ui(10)); setTextIsSelectable(true) }
     AlertDialog.Builder(a).setTitle(c.getString(R.string.com_titlu)).setView(ScrollView(a).apply { addView(tv) })
-        .setPositiveButton(c.getString(R.string.com_test)) { _, _ ->
-            if (ObdService.testViteza { r, ales -> rezultatViteza(a, r, ales) }) spune(c.getString(R.string.com_porneste)) else spune(mesajFaza(a))
+        .setPositiveButton(c.getString(R.string.com_invata)) { _, _ -> porniInvatare(a, spune) }
+        .apply {
+            if (reg.isEmpty()) setNeutralButton(c.getString(R.string.com_test)) { _, _ -> if (ObdService.testViteza { r, ales -> rezultatViteza(a, r, ales) }) spune(c.getString(R.string.com_porneste)) else spune(mesajFaza(a)) }
+            else setNeutralButton(c.getString(R.string.com_normal)) { _, _ -> ObdService.reglajObisnuit(); spune(c.getString(R.string.com_normal_ok)) }
         }
-        .setNeutralButton(c.getString(R.string.com_normal)) { _, _ -> ObdService.reglajObisnuit(); spune(c.getString(R.string.com_normal_ok)) }
         .setNegativeButton(c.getString(R.string.inchide), null).show().lat(a)
+}
+
+/** Porneste invatarea completa; la sfarsit arata din nou fereastra Comunicare, cu profilul nou. */
+fun porniInvatare(a: Context, spune: (String) -> Unit) {
+    val c = Setari.inLimba(a)
+    if (ObdService.invatare { dialogComunicare(a, spune) }) spune(c.getString(R.string.inv_porneste))
+    else spune(if (Live.faza == Faza.ACTIV) c.getString(R.string.inv_pe_loc) else mesajFaza(a))
 }
 
 private fun rezultatViteza(a: Context, l: List<Ritm>, ales: List<String>) {

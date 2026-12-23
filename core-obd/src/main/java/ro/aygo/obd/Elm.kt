@@ -25,6 +25,8 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
     /** Reglajul adaptorului ales la testul de viteza; se pune dupa ce masina raspunde. */
     @Volatile var reglaj: List<String> = emptyList()
     private var reglat = false
+    /** Comenzi despre care profilul invatat stie ca nu raspund niciodata; nu se mai trimit. */
+    @Volatile var tacuteStiute: Set<String> = emptySet()
     /** Cat timp e adevarat, comanda in curs se abandoneaza. */
     @Volatile var oprit = false
 
@@ -131,7 +133,7 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
         fun ia(c: String): String { val r = try { comanda(c, 6000) } catch (e: IOException) { if (oprit) throw e; "" }; k++; progres(k, maxOf(total, k + 1), c); return r }
         val info = Fisa.masca(ia("0900"), 9)
         // unele masini anunta seria de sasiu, dar raspund doar la a doua incercare sau deloc
-        val vin = if (2 in info) (1..2).firstNotNullOfOrNull { Fisa.text(ia("0902"), 2)?.takeIf { v -> v.length == 17 } } else null
+        val vin = if (2 in info && "0902" !in tacuteStiute) (1..2).firstNotNullOfOrNull { Fisa.text(ia("0902"), 2)?.takeIf { v -> v.length == 17 } } else null
         val m6 = if (can) emptyList() else Fisa.masca(ia("0600"), 6).take(12)
         total = k + m6.size + (if (can) 0 else 2 + 16) + 4
         val monitoare = m6.flatMap { Fisa.monitor(ia("06%02X".format(it))) }
@@ -212,10 +214,55 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
     /** Pune reglajul ales (gol = cel obisnuit) si il tine minte pentru reconectari. */
     fun aplicaRitm(c: List<String>) { reglaj = c; for (x in RITMURI[0] + c) comanda(x, 2000); reglat = true }
 
+    /** O citire proprie Toyota: octetii de date de dupa „61 xx”; null cand nu raspunde. */
+    fun blocToyota(id: Int): IntArray? {
+        val r = try { comanda("21%02X".format(id), 3000) } catch (e: IOException) { if (oprit) throw e; return null }
+        return Raspuns.mesaje(r).firstOrNull { it.size >= 2 && it[0] == 0x61 && it[1] == id }?.let { it.copyOfRange(2, it.size) }
+    }
+
+    /**
+     * Invatarea completa (numai citire, masina pe loc): ce linii raspund si cat de repede, ce comenzi standard tac mereu,
+     * ce citiri Toyota (2100-21FF) raspund si daca ele oglindesc modul 01. La sfarsit adaptorul e inapoi pe linia masinii.
+     */
+    fun invata(acc: Set<Int>, progres: (Int, Int, String) -> Unit): Profil {
+        val total = 7 * 20 + 10 + 256; var k = 0
+        fun pas(n: Int, ce: String) { k += n; progres(minOf(k, total), total, ce) }
+        fun ia(c: String, ms: Long) = try { comanda(c, ms) } catch (e: IOException) { if (oprit) throw e; "" }
+        if (reglat) { reglat = false; for (x in RITMURI[0]) ia(x, 2000) }
+        // 1. liniile: fiecare pornita de la zero; pe linia K trebuie 5 s de liniste intre incercari
+        val linii = LinkedHashMap<String, Long?>()
+        for (p in listOf("3", "4", "5", "6", "7", "8", "9")) {
+            ia("ATPC", 3000); if (p in "345") pauza(5500)
+            ia("ATSP$p", 3000)
+            val t0 = System.nanoTime(); val x = ia("0100", 12000); val ms = (System.nanoTime() - t0) / 1000000
+            linii[p] = if (Raspuns.acceptate(x, 0).isNotEmpty()) ms else null
+            pas(20, "ATSP$p")
+        }
+        val buna = protocolStiut.takeIf { it.length == 1 && it[0] in "123456789ABC" } ?: linii.filterValues { it != null }.minByOrNull { it.value!! }?.key
+        ia("ATPC", 3000); pauza(5500); ia(if (buna == null) "ATSP0" else "ATSPA$buna", 3000)
+        val r0 = ia("0100", 15000)
+        // 2. comenzi standard care tac
+        fun raspunde(c: String) = ia(c, 6000).let { r -> Raspuns.eroare(r) == null && Raspuns.mesaje(r).any { it.isNotEmpty() && it[0] != 0x7F } }
+        val tacute = HashSet<String>()
+        if (!raspunde("0A")) tacute += "0A"; pas(3, "0A")
+        if ((1..2).none { raspunde("0902") }) tacute += "0902"; pas(4, "0902")
+        val calibrare = Fisa.text(ia("0904", 6000), 4); pas(3, "0904")
+        // 3. citirile Toyota, toate 256
+        val sto = LinkedHashMap<Int, IntArray>()
+        for (i in 0..0xFF) { blocToyota(i)?.let { sto[i] = it }; pas(1, "21%02X".format(i)) }
+        val m0 = Raspuns.mesaje(r0).firstOrNull { it.size >= 2 && it[0] == 0x41 && it[1] == 0 }?.let { it.copyOfRange(2, it.size) }
+        val oglinda = m0 != null && sto[0]?.contentEquals(m0) == true
+        val toyota = sto.filterKeys { !(oglinda && (it in acc || (it % 0x20 == 0 && it < 0x80))) }.mapValuesTo(LinkedHashMap()) { it.value.size }
+        if (reglaj.isNotEmpty()) { for (x in reglaj) ia(x, 2000); reglat = true }
+        tacuteStiute = tacute
+        return Profil(linii, acc, tacute, toyota, oglinda, calibrare, System.currentTimeMillis())
+    }
+
     fun tensiune(): Double? = Raspuns.tensiune(comanda("ATRV", 2000))
     fun stare(): Stare0101? = Stare0101.din(comanda("0101"))
     /** null = modul nu e acceptat de masina (diferit de "nicio eroare"). */
     fun erori(mod: Int): List<String>? {
+        if ("%02X".format(mod) in tacuteStiute) return null
         val r = comanda("%02X".format(mod), 8000)
         if (Raspuns.mesaje(r).none { it.isNotEmpty() && it[0] == mod + 0x40 }) return null
         return Raspuns.dtc(r, mod, can)
@@ -242,7 +289,7 @@ class Elm(private val leg: Legatura, private val jurnal: (String) -> Unit = {}) 
         fun alegeRitm(l: List<Ritm>): Ritm? = l.filter { it.esecuri == 0 }.minByOrNull { it.ms }
         val ADRESE = listOf(0x10, 0x11, 0x18, 0x28, 0x29, 0x40, 0x58, 0x60, 0x61, 0x62, 0x70, 0x74, 0x7C, 0x90, 0xE0)
         private val SCANARE = ADRESE.flatMap { listOf("ATSH81%02XF1".format(it), "ATIIA%02X".format(it)) }.toSet() + setOf("ATH1", "3E")
-        fun permisa(c: String) = c in SCANARE || Regex("21[0-9A-F]{2}|1A[89][0-9A-F]").matches(c) || c in AT || Regex("ATSPA[1-9A-C]").matches(c) || c in setOf("03", "07", "0A") || c in TOYOTA || Regex("(01|02|05|06|09)([0-9A-F]{2}){1,6}").matches(c) || Regex("01[0-9A-F]{2}1").matches(c) || Regex("ATAT[012]|ATST[0-9A-F]{2}").matches(c)
+        fun permisa(c: String) = c in SCANARE || Regex("21[0-9A-F]{2}|1A[89][0-9A-F]").matches(c) || c in AT || Regex("ATSPA[1-9A-C]").matches(c) || c in setOf("03", "07", "0A") || c in TOYOTA || Regex("(01|02|05|06|09)([0-9A-F]{2}){1,6}").matches(c) || Regex("01[0-9A-F]{2}1").matches(c) || Regex("ATAT[012]|ATST[0-9A-F]{2}|ATSP[3-9]").matches(c)
     }
 }
 class EcuTace(m: String) : IOException(m)

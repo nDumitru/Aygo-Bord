@@ -115,4 +115,18 @@
   <string name="com_normal_ok">The adapter goes back to its default timing.</string>
   <string name="com_porneste">Speed test started: ~20 seconds, see the ring in Diagnosis.</string>
   <string name="inchide">Close</string>
+  <string name="pr_invatare">Full learning</string>
+  <string name="com_invata">Full learning</string>
+  <string name="inv_porneste">Learning started: ~3–4 minutes. Keep the car stopped, ignition on.</string>
+  <string name="inv_pe_loc">Learning runs only with the car stopped and no other scan running.</string>
+  <string name="inv_titlu">Full learning?</string>
+  <string name="inv_text">The app has not mapped this car yet. In ~3–4 minutes it finds out by itself, read-only:
+
+• which lines the car answers on and how fast
+• which commands never answer (no longer asked)
+• which Toyota-specific reads (21xx) the engine has
+• the fastest adapter timing
+
+Then, while driving, it learns what the Toyota reads mean. The car must stay stopped, ignition on.</string>
+  <string name="mai_tarziu">Later</string>
 </resources>

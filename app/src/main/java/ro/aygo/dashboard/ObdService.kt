@@ -70,7 +70,7 @@ class ObdService : Service() {
                     val (e, l, cale) = Conectare.conecteaza(this, a, st.cale, { if (JurnalObd.amanuntit) jurnal(it) }) { x, y -> elm = x; leg = y; if (!viu) throw IOException("oprit") }
                     st.cale = cale
                     Live.elm = e.versiune; Live.legatura = l.descriere; jurnal("ADAPTOR OK: ${e.versiune} prin ${l.descriere}")
-                    e.statistica = Live.statistica; e.reglaj = st.reglaj
+                    e.statistica = Live.statistica; e.reglaj = st.reglaj; e.tacuteStiute = st.profil?.tacute ?: emptySet()
                     esecuri = 0
                     e.protocolStiut = st.p.getString("protocol", "")!!
                     try { masina(e) } finally { e.incheie() }
@@ -120,6 +120,8 @@ class ObdService : Service() {
         var tVolt = 0L; var tStare = SystemClock.elapsedRealtime(); var tRitm = tStare; var citiri = 0
         // PID-urile anuntate dar mute se sar cate 5 minute; turatia si viteza se cer mereu
         val tacute = Tacute(); var sariteInainte = emptyList<Pid>()
+        // observarea citirilor Toyota din profil: una la cateva cicluri, cu motorul pornit, pana are destule probe fiecare
+        val obsToyota = st.profil?.toyota?.keys?.toList().orEmpty(); val numar = HashMap(if (obsToyota.isEmpty()) emptyMap() else baza.numarToyota()); var io = 0
         while (viu) {
             cereri.poll()?.let { it(e) }
             val stinse = st.stinse
@@ -148,6 +150,10 @@ class ObdService : Service() {
                 if (x != null) { Live.stare = x; if (y != null && (x.erori != y.erori || x.mil != y.mil)) scaneaza(e) }
             }
             drum.proba()
+            if (obsToyota.isNotEmpty() && ciclu % 3 == 2 && (r[Pid.RPM] ?: 0.0) > 0) {
+                val de = obsToyota.filter { (numar[it] ?: 0) < OBSERVARI }
+                if (de.isNotEmpty()) { val id = de[io++ % de.size]; e.blocToyota(id)?.let { baza.scrieToyota(System.currentTimeMillis(), id, it); numar[id] = (numar[id] ?: 0) + 1 } }
+            }
             alerte()
             if (++ciclu == 12) JurnalObd.amanuntit = false // de aici in colo doar evenimentele, nu fiecare citire
             if (st.pauza > 0) Thread.sleep(st.pauza.toLong())
@@ -310,6 +316,34 @@ class ObdService : Service() {
                 s.jurnal("test viteza: " + l.joinToString("; ") { it.comenzi.joinToString(" ") + " " + it.ms + " ms, " + it.esecuri + " fara raspuns" } + " -> " + ales.ifEmpty { listOf("obisnuit") }.joinToString(" "))
                 termina(p, "viteza")
                 Handler(Looper.getMainLooper()).post { gata(l, ales) }
+            }
+            return true
+        }
+        /** Cate probe se strang pentru fiecare citire Toyota (~10-15 min de mers fiecare). */
+        const val OBSERVARI = 2000
+        /** Invatarea completa: liniile, comenzile care tac, citirile Toyota si reglajul adaptorului. Numai cu masina pe loc. */
+        fun invatare(gata: (Profil) -> Unit): Boolean {
+            val s = acum ?: return false; if (Live.faza != Faza.ACTIV || (Live.v(Pid.SPEED) ?: 0.0) > 0 || Live.scaneaza || scanareActiva.isNotEmpty()) return false
+            Live.scaneaza = true
+            s.cereri.add { e ->
+                JurnalObd.amanuntit = true; s.jurnal("--- invatare completa")
+                val p = incepe(s, "invatare", R.string.pr_invatare, 406 + 40)
+                val pr = prinde(p, "invatare") {
+                    try {
+                        val x = e.invata(Live.acceptate ?: emptySet()) { k, t, c -> p.pas(k, t + 40, c, System.currentTimeMillis()) }
+                        val l = e.testRitm(10) { k, t, c -> p.pas(406 + k * 40 / t, 446, c, System.currentTimeMillis()) }
+                        val bun = Elm.alegeRitm(l); val o = l[0]
+                        val ales = if (bun != null && bun.comenzi != Elm.RITMURI[0] && (o.esecuri > 0 || bun.ms <= o.ms * 0.85)) bun.comenzi else emptyList()
+                        e.aplicaRitm(ales); s.st.reglaj = ales
+                        x
+                    } finally { Live.scaneaza = false; JurnalObd.amanuntit = false }
+                }
+                s.st.profil = pr
+                val f = try { java.io.File(s.getExternalFilesDir(null), "rapoarte").let { d -> d.mkdirs(); java.io.File(d, "profil_" + java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date()) + ".txt").apply { writeText(pr.text() + "\nreglaj=" + s.st.reglaj.joinToString(" ") + "\n") } } } catch (x: Exception) { null }
+                s.jurnal("--- gata invatare: " + pr.text().replace("\n", "; "))
+                termina(p, "invatare", f?.let { "rapoarte/" + it.name })
+                Handler(Looper.getMainLooper()).post { gata(pr) }
+                throw IOException("repornesc legatura dupa invatare") // bucla citeste din nou, cu profilul nou
             }
             return true
         }

@@ -93,7 +93,17 @@ class PaginaDiagnoza(c: Context, private val st: Setari) : Pagina(c) {
     private val corp = LinearLayout(c).apply { orientation = VERTICAL }
     private var istoric = false
     private val bIst = c.buton(s(R.string.istoric_erori)) { istoric = !istoric; semn = ""; tic() }
-    private val bScan = c.buton(s(R.string.scaneaza), 0xFF0E7FB4.toInt(), Cul.ALB) { if (!ObdService.scaneazaAcum()) spune(mesajFaza(context)); istoric = false }
+    private val bScan = c.buton(s(R.string.scaneaza), 0xFF0E7FB4.toInt(), Cul.ALB) {
+        if (!ObdService.scaneazaAcum()) spune(mesajFaza(context))
+        else if (st.profil == null && !intrebat) {
+            // prima scanare: propune si invatarea completa, o singura data pe pornire a aplicatiei
+            intrebat = true
+            android.app.AlertDialog.Builder(context).setTitle(R.string.inv_titlu).setMessage(R.string.inv_text)
+                .setPositiveButton(R.string.com_invata) { _, _ -> porniInvatare(context) { spune(it) } }.setNegativeButton(R.string.mai_tarziu, null).show()
+        }
+        istoric = false
+    }
+    private var intrebat = false
     private var semn = ""
     private val inel = Inel(c).apply { visibility = GONE }
     private val bCom = c.buton(s(R.string.com_buton)) { dialogComunicare(context) { spune(it) } }

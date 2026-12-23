@@ -164,6 +164,55 @@ fun main() {
     val fr = Fals(bine + mapOf("0100" to "4100BE3EB811", "0120" to "412080000000", "ATDPN" to "A3", "ATAT2" to "OK", "ATAT1" to "OK", "ATST32" to "OK", "ATPC" to "OK", "ATSPA3" to "OK")); val er = Elm(fr); er.reglaj = listOf("ATAT2")
     er.ecu(); verifica("reglaj pus dupa 0100", fr.trimise.indexOf("ATAT2") > fr.trimise.indexOf("0100"), true)
     er.ecu(); verifica("reglaj scos inainte de reconectare", fr.trimise.indexOf("ATST32") in 0 until fr.trimise.lastIndexOf("0100"), true)
+    // profilul invatat: se salveaza ca text si se citeste inapoi la fel
+    val prof = Profil(linkedMapOf("3" to 2850L, "4" to null, "6" to null), setOf(0x01, 0x0C), setOf("0A", "0902"), linkedMapOf(0xC0 to 4, 0xE4 to 1), true, "0H022", 1234L)
+    val prof2 = Profil.din(prof.text())!!
+    verifica("profil linii", prof2.linii, prof.linii)
+    verifica("profil std", prof2.std, prof.std)
+    verifica("profil tacute", prof2.tacute, prof.tacute)
+    verifica("profil toyota", prof2.toyota, prof.toyota)
+    verifica("profil oglinda", prof2.oglinda, true)
+    verifica("profil calibrare", prof2.calibrare, "0H022")
+    verifica("profil timp", prof2.t, 1234L)
+    verifica("profil stricat", Profil.din("ceva"), null)
+    verifica("profil linia buna", prof.linieBuna, "3")
+    // corelarea: gaseste singura octetul care e temperatura si perechea care e turatia
+    val rnd = java.util.Random(7); val probe = ArrayList<Pair<IntArray, Map<String, Double>>>()
+    repeat(200) { i ->
+        val apa = 20.0 + i * 0.35; val rpm = 800.0 + rnd.nextInt(2200); val r4 = (rpm * 4).toInt()
+        probe.add(intArrayOf((apa + 40).toInt(), rnd.nextInt(256), r4 shr 8, r4 and 255) to mapOf("COOLANT" to (apa + 40).toInt() - 40.0, "RPM" to r4 / 4.0, "SPEED" to rnd.nextInt(100).toDouble(), "AC" to (if (i % 50 < 25) 1.0 else 0.0)))
+    }
+    val gas = Corelare.cauta(0xE1, probe)
+    val apaG = gas.firstOrNull { it.ce == "COOLANT" }
+    verifica("corelare apa pozitie", apaG?.poz, 0)
+    verifica("corelare apa formula", apaG?.let { Math.round(it.a * 100) / 100.0 to Math.round(it.b) }, 1.0 to -40L)
+    val rpmG = gas.firstOrNull { it.ce == "RPM" }
+    verifica("corelare rpm 16 biti", rpmG?.let { it.poz to it.lat }, 2 to 2)
+    verifica("corelare rpm formula", rpmG?.let { Math.round(it.a * 1000) / 1000.0 }, 0.25)
+    verifica("corelare fara zgomot", gas.none { it.poz == 1 }, true)
+    verifica("corelare fara viteza", gas.none { it.ce == "SPEED" }, true)
+    verifica("corelare putine probe", Corelare.cauta(0xE1, probe.take(10)).isEmpty(), true)
+    // A/C: un bit care urmeaza butonul
+    val pac = probe.mapIndexed { i, (b, m) -> intArrayOf(b[0], (if (i % 50 < 25) 0x08 else 0) or 0x01) to m }
+    verifica("corelare bit A/C", Corelare.cauta(0xE1, pac).firstOrNull { it.ce == "AC" }?.let { it.poz to it.bit }, 1 to 3)
+    // invatarea completa, cu adaptorul fals: linii, tacute, comenzi Toyota, oglinda
+    val ti = HashMap(bine); for (i in 0..0xFF) ti["21%02X".format(i)] = "NO DATA"
+    ti["0100"] = "4100BE3EB811"; ti["2100"] = "6100BE3EB811"; ti["210C"] = "610C1AF8"; ti["21E0"] = "61E099A20000"; ti["21E4"] = "61E410"
+    ti["0A"] = "NO DATA"; ti["0902"] = "NO DATA"; ti["0904"] = "490401303030"; ti["ATPC"] = "OK"; ti["ATSPA3"] = "OK"
+    for (p in "3456789") ti["ATSP$p"] = "OK"
+    val fi = Fals(ti); val ei = Elm(fi); ei.pauza = {}; ei.protocolStiut = "3"; val pi = ArrayList<Int>()
+    val pf = ei.invata(setOf(0x01, 0x0C)) { f, t, _ -> pi.add(f * 100 / t) }
+    verifica("invata linii", pf.linii.keys.joinToString(""), "3456789")
+    verifica("invata tacute", pf.tacute, setOf("0A", "0902"))
+    verifica("invata oglinda", pf.oglinda, true)
+    verifica("invata toyota", pf.toyota, mapOf(0xE0 to 4, 0xE4 to 1))
+    verifica("invata progres", pi.last(), 100)
+    verifica("invata doar permise", fi.trimise.all { Elm.permisa(it) }, true)
+    verifica("invata inapoi pe linia masinii", fi.trimise.lastIndexOf("ATSPA3") > fi.trimise.lastIndexOf("ATSP9"), true)
+    // ce stie ca tace nu se mai intreaba
+    ei.tacuteStiute = setOf("0A"); val n0A = fi.trimise.count { it == "0A" }
+    verifica("tacut stiut", ei.erori(0x0A), null); verifica("tacut neintrebat", fi.trimise.count { it == "0A" }, n0A)
+    verifica("bloc toyota", ei.blocToyota(0xE4)?.toList(), listOf(0x10))
     verifica("adrese scanare", Elm.ADRESE.all { Elm.permisa("ATSH81%02XF1".format(it)) && Elm.permisa("ATIIA%02X".format(it)) }, true)
     // raspunsuri reale de la Toyota Aygo 2006, 20.12.2026
     verifica("info 09", Fisa.masca("490001FC000000", 9), listOf(1, 2, 3, 4, 5, 6))
