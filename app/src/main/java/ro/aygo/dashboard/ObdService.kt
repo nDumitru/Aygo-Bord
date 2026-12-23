@@ -155,7 +155,9 @@ class ObdService : Service() {
             drum.proba()
             if (obsToyota.isNotEmpty() && ciclu % 3 == 2 && (r[Pid.RPM] ?: 0.0) > 0) {
                 val de = obsToyota.filter { (numar[it] ?: 0) < OBSERVARI && !((numar[it] ?: 0) >= PE_LOC && (feluri[it] ?: 0) <= 1) }
-                if (de.isNotEmpty()) { val id = de[io++ % de.size]; e.blocToyota(id)?.let { b ->
+                // o data din cele care se schimba (acolo e ce merita decodat), o data pe rand din toate cele dorite
+                val vari = de.filter { (feluri[it] ?: 0) >= 2 }; val k = io++
+                if (de.isNotEmpty()) { val id = if (k % 2 == 0 && vari.isNotEmpty()) vari[k / 2 % vari.size] else de[k / 2 % de.size]; e.blocToyota(id)?.let { b ->
                     baza.scrieToyota(System.currentTimeMillis(), id, b); numar[id] = (numar[id] ?: 0) + 1
                     val h = b.joinToString("") { "%02X".format(it) }
                     if (feluri[id] == null) feluri[id] = 1
