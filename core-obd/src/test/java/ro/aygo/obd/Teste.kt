@@ -14,6 +14,8 @@ class Fals(private val t: Map<String, String>) : Legatura {
     override fun citeste(ms: Long): ByteArray = if (de.isEmpty()) { Thread.sleep(minOf(ms, 5)); ByteArray(0) } else de.removeFirst()
 }
 
+private object Format2 { fun r2(x: Double?) = x?.let { Math.round(it * 100) / 100.0 } }
+
 fun main() {
     val bine = mapOf("ATZ" to "ATZ\r\r\rELM327 v1.5", "ATE0" to "ATE0\rOK", "ATL0" to "OK", "ATS0" to "OK", "ATH0" to "OK", "ATSP0" to "OK", "ATRV" to "14.1V", "ATDP" to "AUTO, ISO 14230-4 (KWP FAST)")
     // valori simple
@@ -93,6 +95,19 @@ fun main() {
     tc.noteaza(listOf(Pid.TIMING), setOf(Pid.TIMING), 700000)
     verifica("raspuns sterge", tc.sare(Pid.TIMING, 700001), false)
     verifica("filtreaza", tc.filtru(listOf(Pid.LOAD, Pid.TIMING), 700001), listOf(Pid.LOAD, Pid.TIMING))
+    // consumul: din presiunea din admisie (Aygo nu are MAF); ralanti cald masurat pe 20.12: 837 rpm, 27 kPa, aer 20 °C ≈ 0,59 L/h
+    verifica("consum ralanti", Format2.r2(Consum.litriPeOra(837.0, null, 27.0, 20.0, 0.0, 0.0, false)), 0.59)
+    verifica("consum cu MAF", Format2.r2(Consum.litriPeOra(2000.0, 5.0, 60.0, 20.0, 0.0, 0.0, false)), Format2.r2(5.0 / 14.7 / 745 * 3600))
+    verifica("consum trims", Consum.litriPeOra(837.0, null, 27.0, 20.0, 5.0, 5.0, false)!! > Consum.litriPeOra(837.0, null, 27.0, 20.0, 0.0, 0.0, false)!!, true)
+    verifica("consum fara MAP", Consum.litriPeOra(1500.0, null, null, 20.0, 0.0, 0.0, false), null)
+    verifica("consum injectie taiata", Consum.litriPeOra(2500.0, null, 22.0, 20.0, 0.0, 0.0, true), 0.0)
+    verifica("consum motor oprit", Consum.litriPeOra(0.0, null, 100.0, 20.0, 0.0, 0.0, false), 0.0)
+    verifica("taiere: frana de motor", Consum.taiereInjectie(60.0, 2200.0, 10.6, 10.6, 0.02), true)
+    verifica("taiere: accelerat", Consum.taiereInjectie(60.0, 2200.0, 25.0, 10.6, 0.02), false)
+    verifica("taiere: sonda bogata", Consum.taiereInjectie(60.0, 2200.0, 10.6, 10.6, 0.7), false)
+    verifica("taiere: ralanti", Consum.taiereInjectie(0.0, 850.0, 10.6, 10.6, 0.02), false)
+    verifica("l/100 la 50", Consum.la100(3.0, 50.0), 6.0)
+    verifica("l/100 pe loc", Consum.la100(0.6, 2.0), null)
     verifica("adrese scanare", Elm.ADRESE.all { Elm.permisa("ATSH81%02XF1".format(it)) && Elm.permisa("ATIIA%02X".format(it)) }, true)
     // raspunsuri reale de la Toyota Aygo 2006, 20.12.2026
     verifica("info 09", Fisa.masca("490001FC000000", 9), listOf(1, 2, 3, 4, 5, 6))

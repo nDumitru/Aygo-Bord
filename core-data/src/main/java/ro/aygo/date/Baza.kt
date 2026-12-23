@@ -18,16 +18,19 @@ class Eroare(val cod: String, val fel: String, val prima: Long, val ultima: Long
 class Serie(val t: LongArray, val v: Array<DoubleArray>) // NaN = lipsa
 
 /** Istoricul: drumuri, masuratori, erori si posturi proprii. Totul ramane pe tableta. */
-class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUME, null, 1) {
+class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUME, null, VERSIUNE) {
     override fun onConfigure(d: SQLiteDatabase) { d.setForeignKeyConstraintsEnabled(true); d.enableWriteAheadLogging() }
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE trips(id INTEGER PRIMARY KEY, start INTEGER NOT NULL, end INTEGER NOT NULL, km REAL NOT NULL DEFAULT 0, vmax REAL, rpm REAL, tmax REAL, litres REAL)")
-        d.execSQL("CREATE TABLE samples(trip INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, volt REAL, ${Pid.values().joinToString { it.name + " REAL" }})")
+        d.execSQL("CREATE TABLE samples(trip INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, volt REAL, ${Pid.values().joinToString { it.name + " REAL" }}, ac INTEGER, lph REAL)")
         d.execSQL("CREATE INDEX s1 ON samples(trip, t)")
         d.execSQL("CREATE TABLE dtc_history(code TEXT NOT NULL, kind TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, times INTEGER NOT NULL DEFAULT 1, cleared INTEGER NOT NULL DEFAULT 0, frame TEXT NOT NULL DEFAULT '', PRIMARY KEY(code, kind))")
         d.execSQL("CREATE TABLE radio_stations(url TEXT PRIMARY KEY, name TEXT NOT NULL, added INTEGER NOT NULL)")
     }
-    override fun onUpgrade(d: SQLiteDatabase, a: Int, b: Int) {}
+    /** 1 -> 2: clima (A/C) spusa de sofer si consumul estimat, la fiecare citire. Datele vechi raman, cu campurile goale. */
+    override fun onUpgrade(d: SQLiteDatabase, a: Int, b: Int) {
+        if (a < 2) { d.execSQL("ALTER TABLE samples ADD COLUMN ac INTEGER"); d.execSQL("ALTER TABLE samples ADD COLUMN lph REAL") }
+    }
 
     // drumuri
     fun drumNou(t: Long): Long = writableDatabase.insertOrThrow("trips", null, ContentValues().apply { put("start", t); put("end", t) })
@@ -38,11 +41,11 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
         val d = writableDatabase
         d.beginTransaction()
         try {
-            for (p in l) d.insertOrThrow("samples", null, ContentValues().apply { put("trip", drum); put("t", p.t); p.volt?.let { put("volt", it) }; for ((k, v) in p.v) put(k.name, v) })
+            for (p in l) d.insertOrThrow("samples", null, ContentValues().apply { put("trip", drum); put("t", p.t); p.volt?.let { put("volt", it) }; for ((k, v) in p.v) put(k.name, v); p.ac?.let { put("ac", if (it) 1 else 0) }; p.lph?.let { put("lph", it) } })
             d.setTransactionSuccessful()
         } finally { d.endTransaction() }
     }
-    class Proba(val t: Long, val volt: Double?, val v: Map<Pid, Double>)
+    class Proba(val t: Long, val volt: Double?, val v: Map<Pid, Double>, val ac: Boolean? = null, val lph: Double? = null)
     fun drumuri(): List<Drum> = lista("SELECT id, start, end, km, vmax, rpm, tmax, litres FROM trips ORDER BY start DESC") { Drum(it.getLong(0), it.getLong(1), it.getLong(2), it.getDouble(3), it.d(4), it.d(5), it.d(6), it.d(7)) }
     /** Drumurile neterminate fara nicio masuratoare nu spun nimic. */
     fun curata() { writableDatabase.execSQL("DELETE FROM trips WHERE id NOT IN (SELECT DISTINCT trip FROM samples)") }
@@ -90,9 +93,9 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
     private fun stampila(t: Long) = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(t))
     fun exporta(drum: Drum): File {
         val f = File(dosar("export"), "drum_" + stampila(drum.inceput) + ".csv"); val z = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
-        readableDatabase.rawQuery("SELECT t, volt, ${Pid.values().joinToString { it.name }} FROM samples WHERE trip=${drum.id} ORDER BY t", null).use { q ->
+        readableDatabase.rawQuery("SELECT t, volt, ${Pid.values().joinToString { it.name }}, ac, lph FROM samples WHERE trip=${drum.id} ORDER BY t", null).use { q ->
             f.bufferedWriter().use { w ->
-                w.write("time,VOLTAGE [V]," + Pid.values().joinToString(",") { "${it.name} [${it.unitate}]" } + "\n")
+                w.write("time,VOLTAGE [V]," + Pid.values().joinToString(",") { "${it.name} [${it.unitate}]" } + ",AC [1=pornit],FUEL_EST [L/h]\n")
                 while (q.moveToNext()) w.write(z.format(Date(q.getLong(0))) + "," + (1 until q.columnCount).joinToString(",") { i -> q.d(i)?.let { String.format(Locale.ROOT, "%.3f", it).trimEnd('0').trimEnd('.') } ?: "" } + "\n")
             }
         }
@@ -110,12 +113,14 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
 
     companion object {
         private const val NUME = "aygo.db"
+        /** 2: coloanele ac si lph in samples. O copie veche (1) se restaureaza si se aduce la zi la deschidere. */
+        const val VERSIUNE = 2
         @Volatile private var una: Baza? = null
         fun ia(c: Context): Baza = una ?: synchronized(this) { una ?: Baza(c.applicationContext).also { una = it } }
         /** Inlocuieste baza cu o copie, dupa ce verifica ea insasi ca e buna. Cea de acum e salvata intai. */
         fun restaureaza(c: Context, f: File): Boolean {
             val bun = try { SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY).use { d ->
-                d.version == 1 && d.rawQuery("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" } && d.rawQuery("SELECT count(*) FROM sqlite_master WHERE name IN ('trips','samples','dtc_history','radio_stations')", null).use { it.moveToFirst() && it.getInt(0) == 4 }
+                d.version in 1..VERSIUNE && d.rawQuery("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" } && d.rawQuery("SELECT count(*) FROM sqlite_master WHERE name IN ('trips','samples','dtc_history','radio_stations')", null).use { it.moveToFirst() && it.getInt(0) == 4 }
             } } catch (e: Exception) { false }
             if (!bun) return false
             synchronized(this) {

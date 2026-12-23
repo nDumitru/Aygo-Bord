@@ -237,21 +237,21 @@ class ObdService : Service() {
             srpm += rpm; nrpm++
             Live.v(Pid.COOLANT)?.let { tmax = maxOf(tmax ?: -99.0, it) }
             val d = debit(rpm); if (d != null) { litri += d * dt; dl += d * dt; cuLitri++ } else fara++
+            // consumul pe ecran: corectat cu ce s-a invatat la plinuri, netezit pe cateva secunde
+            Live.lph = d?.let { val n = it * 3600 * reg.factor; Live.lph?.let { o -> o * 0.6 + n * 0.4 } ?: n }
             val m = HashMap<Pid, Double>()
             for (p in Pid.values()) Live.v(p, if (p.ritm == 3) 15000 else 5000)?.let { m[p] = it }
-            val x = Baza.Proba(ceas, Live.volt, m); lot.add(x)
+            val x = Baza.Proba(ceas, Live.volt, m, st.ac, d?.let { it * 3600 }); lot.add(x)
             synchronized(Live.coada) { Live.coada.addLast(x); while (Live.coada.size > 180) Live.coada.removeFirst() }
             if (t - tScris > 10000) { tScris = t; scrie(ceas) }
         }
-        /** Litri pe secunda, estimati din aerul consumat; null cand masina nu da destule date. */
+        /** Pozitia clapetei cu piciorul ridicat: cea mai mica vazuta. */
+        private var clapetaRepaus: Double? = null
+        /** Litri pe secunda, estimati din aerul consumat (Consum); 0 la frana de motor; null cand masina nu da destule date. */
         private fun debit(rpm: Double): Double? {
-            var aer = Live.v(Pid.MAF, 5000)
-            if (aer == null) {
-                val map = Live.v(Pid.MAP, 5000) ?: return null
-                val t = Live.v(Pid.INTAKE, 30000) ?: return null
-                aer = rpm / 120 * 0.998 * 0.80 * map * 28.97 / (8.314 * (t + 273.15)) // g/s, umplere presupusa 80%
-            }
-            return aer / 14.7 * (1 + ((Live.v(Pid.STFT) ?: 0.0) + (Live.v(Pid.LTFT, 30000) ?: 0.0)) / 100) / 745
+            val cl = Live.v(Pid.THROTTLE, 5000); if (cl != null) clapetaRepaus = minOf(clapetaRepaus ?: cl, cl)
+            val taiata = Consum.taiereInjectie(Live.v(Pid.SPEED, 5000), rpm, cl, clapetaRepaus, Live.v(Pid.O2S1, 5000))
+            return Consum.litriPeOra(rpm, Live.v(Pid.MAF, 5000), Live.v(Pid.MAP, 5000), Live.v(Pid.INTAKE, 30000), Live.v(Pid.STFT), Live.v(Pid.LTFT, 30000), taiata)?.let { it / 3600 }
         }
         private fun scrie(ceas: Long) {
             if (id == 0L || lot.isEmpty()) return

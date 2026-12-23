@@ -91,4 +91,6 @@
   <string name="act_baterie">Bateria tabletei e sub 25%. Pune tableta la încărcat și încearcă din nou, ca instalarea să nu se oprească la jumătate.</string>
   <string name="jurnal_salveaza">Salvează jurnalul</string>
   <string name="jurnal_salvat">Salvat în rapoarte: %1$s. Îl găsești cu tableta la laptop, în Android/data/ro.aygo.dashboard/files/rapoarte.</string>
+  <string name="ac_pornit">A/C pornit: se notează la fiecare citire, ca să vezi cât te costă clima.</string>
+  <string name="ac_oprit">A/C oprit.</string>
 </resources>

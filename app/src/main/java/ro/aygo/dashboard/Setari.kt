@@ -18,6 +18,8 @@ class Setari(c: Context) {
     /** Bordul se deschide singur dupa pornirea tabletei. */
     var laPornire: Boolean get() = p.getBoolean("laPornire", true); set(v) = scrie { putBoolean("laPornire", v) }
     var radioAuto: Boolean get() = p.getBoolean("radioAuto", true); set(v) = scrie { putBoolean("radioAuto", v) }
+    /** Clima (A/C) pornita, spus de sofer cu butonul de pe bord; se noteaza la fiecare citire. */
+    var ac: Boolean get() = p.getBoolean("ac", false); set(v) = scrie { putBoolean("ac", v) }
     var sunet: Boolean get() = p.getBoolean("sunet", true); set(v) = scrie { putBoolean("sunet", v) }
     /** Pauza dintre doua cicluri de citire, in ms. */
     var pauza: Int get() = p.getInt("pauza", 0); set(v) = scrie { putInt("pauza", v) }

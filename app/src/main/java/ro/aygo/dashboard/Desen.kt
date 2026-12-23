@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import ro.aygo.obd.Consum
 import ro.aygo.obd.Pid
 import ro.radiovintage.Radio
 import java.text.SimpleDateFormat
@@ -187,6 +188,14 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
         val mm = Live.motor
         if (mm != null) c.scrie(context.getString(if (mm) R.string.motor_pornit else R.string.motor_oprit) + (if (mm) "  " + Format.minute((android.os.SystemClock.elapsedRealtime() - Live.motorDin) / 1000) else ""), GX, 231f, 16f, if (mm) Cul.VERDE else Cul.GALBEN, 236f, Paint.Align.CENTER, true)
         arc(c, 366f, Live.v(Pid.SPEED, 5000), 180.0, txt(Pid.SPEED), "km/h", Cul.TURC)
+        // butonul A/C (il apasa soferul; se noteaza in inregistrari) si consumul estimat de acum
+        val ac = st.ac
+        c.card(270f, 16f, 332f, 44f, if (ac) 0xFF12313A.toInt() else 0xFF1C2432.toInt(), if (ac) Cul.TURC else Cul.MARG, 8f)
+        c.scrie("A/C", 301f, 36f, 15f, if (ac) Cul.TURC else Cul.STINS, 56f, Paint.Align.CENTER, true)
+        Live.lph?.let { l ->
+            val v = Live.v(Pid.SPEED, 5000) ?: 0.0; val s100 = Consum.la100(l, v)
+            c.scrie(if (s100 != null) "≈ ${Format.nr(minOf(s100, 99.9), 1)} L/100" else "≈ ${Format.nr(l, 1)} L/h", 330f, 276f, 15f, if (l == 0.0) Cul.VERDE else Cul.TEXT, 150f, Paint.Align.RIGHT, true)
+        }
         val av = Live.v(Pid.TIMING, 20000)
         val kb = reg.km
         c.scrie(context.getString(R.string.avans) + ": " + (if (av == null) "—" else Format.nr(av, 1) + "° BTDC") + (kb?.let { "  ·  ≈${it.toLong()} km" } ?: ""), GX, 474f, 14f, if (av == null) Cul.STINS else Cul.TEXT, 240f, Paint.Align.CENTER)
@@ -277,6 +286,7 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
                 x > 678 && y in 244f..326f -> when (((x - 690) / 103).toInt()) { 0 -> Radio.sari(context, -1); 1 -> Radio.comuta(context); else -> Radio.sari(context, 1) }
                 x < 340 && y > 440 -> dialogRegistru(context) { invalidate() }
                 x > 950 && y < 62 -> Radio.comutaFavorit(context)
+                x in 262f..340f && y < 52 -> { st.ac = !st.ac; android.widget.Toast.makeText(context, if (st.ac) R.string.ac_pornit else R.string.ac_oprit, android.widget.Toast.LENGTH_SHORT).show() }
                 x > 910 && y in 330f..420f -> dialogEgalizator(context)
                 x < 84 -> dialogRegistru(context) { invalidate() }
                 x > 678 && y < 240 -> laRadio()

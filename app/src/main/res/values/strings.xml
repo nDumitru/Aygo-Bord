@@ -92,4 +92,6 @@
   <string name="act_baterie">The tablet battery is below 25%. Plug it in and try again, so the install does not stop halfway.</string>
   <string name="jurnal_salveaza">Save the log</string>
   <string name="jurnal_salvat">Saved in reports: %1$s. With the tablet on a computer it is in Android/data/ro.aygo.dashboard/files/rapoarte.</string>
+  <string name="ac_pornit">A/C on: noted with every reading, so you can see what the climate control costs.</string>
+  <string name="ac_oprit">A/C off.</string>
 </resources>

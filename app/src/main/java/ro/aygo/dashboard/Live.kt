@@ -40,6 +40,8 @@ object Live {
     /** Cea mai mica tensiune vazuta in timpul ultimei porniri. */
     @Volatile var pornireVolt: Double? = null
     @Volatile var km = 0.0
+    /** Consumul de acum, L/h, estimat si netezit; null cand nu se poate calcula. */
+    @Volatile var lph: Double? = null
     @Volatile var inceput = 0L
     class V(val v: Double, val t: Long)
     val valori = ConcurrentHashMap<Pid, V>()
@@ -53,7 +55,7 @@ object Live {
     /** Calculatorul inca nu raspunde, dar alternatorul incarca: motorul merge sigur. */
     val incarca: Boolean get() = (volt ?: 0.0) >= 13.4
     val erori: Int get() = stare?.erori ?: memorate?.size ?: 0
-    fun goleste() { valori.clear(); acceptate = null; volt = null; stare = null; ritm = 0.0; motor = null; alerta = null }
+    fun goleste() { valori.clear(); acceptate = null; volt = null; stare = null; ritm = 0.0; lph = null; motor = null; alerta = null }
 }
 
 /** Jurnalul legaturii cu adaptorul: files/obd-jurnal.txt */
