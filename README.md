@@ -14,6 +14,22 @@ Aplicație Android nativă pentru Toyota Aygo 1.0 (2006) și tableta AX503: date
 
 Două servicii separate: `ObdService` și `RadioService`. Dacă unul cade, celălalt merge mai departe.
 
+## Ce știe mașina (Aygo 1.0, 2006, probat 23.12.2026)
+
+- Linia K, ISO 9141-2 (ATSP3), 10,4 kbit/s; ~250 ms pe citire, deci ~4 valori pe secundă. Toate reglajele adaptorului dau la fel, așa că rămâne cel obișnuit.
+- 18 citiri standard; nu răspunde la 0A (erori permanente) și 0902 (VIN). Calibrare 10H02201, CVN 44647E92.
+- Citiri Toyota (mod 21): 2100–217F repetă modul 01; în plus B0, C0, D1, D3, E0, E1, E4, E5, E8, E9, EB, EF. Le decodează aplicația singură, în mers (`Invatare.kt`, `Corelare`).
+- ABS, airbag, bord și celelalte module nu răspund prin ELM327 pe priza OBD.
+- Benzina și kilometrajul nu vin prin OBD: le ține `Registru.kt`. Rezervor 35 L, în bord 6 linii; km rămași din consumul mediu al drumurilor.
+
+## Funcții de diagnoză
+
+- **Învățare completă** (la prima scanare): încearcă toate liniile, ce comenzi tac și ce citiri Toyota există; ține minte profilul.
+- **Test viteză**: alege cel mai rapid reglaj al adaptorului care nu pierde răspunsuri.
+- **Raport**, **Scanare module (doar citire)**: cu cerc de progres, timp trecut și rămas.
+- **Doar ascultare**: tableta ascultă ce întreabă alt program (de ex. Techstream, pe un cablu Y) și nu trimite nimic.
+- **Comunicare**: ce comenzi primesc răspuns, de câte ori, în cât timp, și ce a învățat despre citirile Toyota.
+
 ## Siguranță
 
 - Elm.kt are o listă de comenzi permise. Orice altceva e refuzat înainte să ajungă la mașină.
@@ -36,7 +52,7 @@ Fișierele Gradle sunt puse pentru deschiderea în Android Studio, dar **nu au f
 
 ## Simulator (numai pentru teste)
 
-`python unelte/simulator.py k` sau `can`, apoi `adb reverse tcp:35000 tcp:35000`, iar în aplicație Adaptor → Wi-Fi → `127.0.0.1:35000`. Aplicația nu conține date simulate.
+`python unelte/emulator_aygo.py jurnal.log` (răspunsurile reale ale mașinii, linia K, citiri Toyota, mod ascultare), apoi `adb reverse tcp:35000 tcp:35000`, iar în aplicație Adaptor → Wi-Fi → `127.0.0.1:35000`. La sfârșit: „Revino la adaptorul …”, „Uită ce a învățat despre mașină” și șterge drumurile de probă. Aplicația nu conține date simulate.
 
 ## Fișiere pe tabletă
 

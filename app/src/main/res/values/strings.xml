@@ -142,4 +142,8 @@
   <string name="reg_exact">I know the litres, type them</string>
   <string name="reg_ajunge">range ≈ %1$s km (at %2$s l/100)</string>
   <string name="reg_linie">%1$d bar (≈ %2$s L)</string>
+  <string name="r_prag_bs">rich → lean threshold</string>
+  <string name="r_prag_sb">lean → rich threshold</string>
+  <string name="r_comutare_bs">rich → lean switch time</string>
+  <string name="r_comutare_sb">lean → rich switch time</string>
 </resources>

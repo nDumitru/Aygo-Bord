@@ -204,4 +204,4 @@ private fun rezultatViteza(a: Context, l: List<Ritm>, ales: List<String>) {
     AlertDialog.Builder(a).setTitle(c.getString(R.string.pr_viteza)).setView(tv).setPositiveButton(R.string.da, null).show().lat(a)
 }
 /** Fereastra cat 90% din ecran, ca tabelele sa incapa pe un rand. */
-private fun AlertDialog.lat(a: Context) { window?.setLayout((a.resources.displayMetrics.widthPixels * 0.9).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT) }
+internal fun AlertDialog.lat(a: Context) { window?.setLayout((a.resources.displayMetrics.widthPixels * 0.9).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT) }

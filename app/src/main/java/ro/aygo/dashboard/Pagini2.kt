@@ -168,10 +168,11 @@ class PaginaSetari(private val a: MainActivity, private val st: Setari) : Pagina
     /** Numai citire, cu masina pe loc; dureaza cateva minute. Rezultatul complet ramane in rapoarte. */
     private fun scanare() {
         intreaba(s(R.string.s_scan), s(R.string.scan_info), R.string.scan_porneste) {
-            val d = android.app.ProgressDialog(a).apply { setTitle(R.string.s_scan); setMessage(s(R.string.scan_lucreaza, "…")); setCancelable(false); show() }
-            val urm = object : Runnable { override fun run() { if (d.isShowing) { d.setMessage(s(R.string.scan_lucreaza, ObdService.scanareActiva)); postDelayed(this, 1000) } } }
+            // acelasi cerc cu procente ca la diagnoza: cat a facut, ce citeste acum si cat mai e (din durata scanarii de data trecuta)
+            val inel = Inel(a); val cadru = android.widget.FrameLayout(a).apply { setPadding(a.ui(12), a.ui(12), a.ui(12), a.ui(4)); addView(inel, android.widget.FrameLayout.LayoutParams(-1, a.ui(150))) }
+            val d = AlertDialog.Builder(a).setView(cadru).setCancelable(false).create()
             val pornit = ObdService.scanareModule { t, f -> d.dismiss(); if (isAttachedToWindow) info(s(R.string.s_scan), s(R.string.scan_gata, f?.name ?: "—") + "\n\n" + t.ifEmpty { s(R.string.scan_nimic) }) }
-            if (pornit) post(urm) else { d.dismiss(); spune(mesajFaza(a)) }
+            if (pornit) { d.show(); d.lat(a) } else spune(mesajFaza(a))
         }
     }
     private fun actualizare() {

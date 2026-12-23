@@ -90,7 +90,7 @@ object Raport {
         }
         if (f.sonde.isNotEmpty()) {
             b.append('\n').append(s(R.string.r_sonde)).append('\n')
-            for (x in f.sonde) b.append("O2 ").append(x.sonda).append(" · ").append(s(when (x.test) { 1, 2, 3, 4 -> R.string.r_prag; 5, 6 -> R.string.r_comutare; 7 -> R.string.r_umin; 8 -> R.string.r_umax; else -> R.string.r_perioada })).append(": ").append(Format.nr(x.valoare, 2)).append(' ').append(x.unitate).append('\n')
+            for (x in f.sonde) b.append("O2 ").append(x.sonda).append(" · ").append(s(when (x.test) { 1 -> R.string.r_prag_bs; 2 -> R.string.r_prag_sb; 3, 4 -> R.string.r_prag; 5 -> R.string.r_comutare_bs; 6 -> R.string.r_comutare_sb; 7 -> R.string.r_umin; 8 -> R.string.r_umax; else -> R.string.r_perioada })).append(": ").append(Format.nr(x.valoare, 2)).append(' ').append(x.unitate).append('\n')
         }
         b.append('\n').append(s(R.string.r_live)).append('\n')
         for (p in Pid.values()) if (Live.acceptate?.contains(p.cod) == true) l(c.numePid(p.name), v(p, 60000)?.let { Format.nr(it, p.zecimale) + " " + p.unitate })

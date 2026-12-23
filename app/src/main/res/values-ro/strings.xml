@@ -141,4 +141,8 @@
   <string name="reg_exact">Știu litrii, îi scriu</string>
   <string name="reg_ajunge">ajunge ≈ %1$s km (la %2$s l/100)</string>
   <string name="reg_linie">%1$d linie (≈ %2$s L)</string>
+  <string name="r_prag_bs">prag bogat → sărac</string>
+  <string name="r_prag_sb">prag sărac → bogat</string>
+  <string name="r_comutare_bs">trecere bogat → sărac</string>
+  <string name="r_comutare_sb">trecere sărac → bogat</string>
 </resources>
