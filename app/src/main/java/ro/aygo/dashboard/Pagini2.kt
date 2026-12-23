@@ -137,7 +137,7 @@ class PaginaSetari(private val a: MainActivity, private val st: Setari) : Pagina
         }
         sectiune(R.string.s_masina)
         val rg = Registru(a)
-        rand(s(R.string.registru), listOfNotNull(rg.km?.let { "≈ ${it.toLong()} km" }, rg.trip?.let { "TRIP ${Format.nr(it, 1)} km" }, rg.litri?.let { "≈ ${Format.nr(it, 0)} L" }).joinToString(" · ").ifEmpty { s(R.string.reg_gol) }) { dialogRegistru(a) { arata() } }
+        rand(s(R.string.registru), listOfNotNull(rg.km?.let { "≈ ${it.toLong()} km" }, rg.trip?.let { "TRIP ${Format.nr(it, 1)} km" }, rg.litri?.let { "≈ ${Format.nr(it, 0)} L (${ro.aygo.obd.Consum.linii(it)}/6)" }, rg.kmRamasi()?.let { s(R.string.reg_ajunge, Math.round(it).toString(), Format.nr(rg.l100(), 1)) }).joinToString(" · ").ifEmpty { s(R.string.reg_gol) }) { dialogRegistru(a) { arata() } }
         rand(s(R.string.ulei), textUlei(a, rg)) { dialogUlei(a) { arata() } }
         comuta(R.string.s_boot, s(R.string.s_boot2), st.laPornire) { st.laPornire = it }
         comuta(R.string.s_auto, s(R.string.s_auto2), st.auto) { st.auto = it }

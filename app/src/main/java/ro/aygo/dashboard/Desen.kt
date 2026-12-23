@@ -199,7 +199,7 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
         val av = Live.v(Pid.TIMING, 20000)
         val kb = reg.km
         c.scrie(context.getString(R.string.avans) + ": " + (if (av == null) "—" else Format.nr(av, 1) + "° BTDC") + (kb?.let { "  ·  ≈${it.toLong()} km" } ?: ""), GX, 474f, 14f, if (av == null) Cul.STINS else Cul.TEXT, 240f, Paint.Align.CENTER)
-        combustibil(c, reg.litri)
+        combustibil(c, reg.litri, reg.kmRamasi())
         val cas = st.casute
         for (i in 0..9) {
             val x = xc[i % 2]; val y = 8 + (i / 2) * pas + 0f; val n = cas[i]
@@ -250,22 +250,26 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
         if (!activ) { c.card(96f, 449f, 332f, 481f, 0xFF1C2432.toInt(), Cul.GALBEN); c.scrie(mesajFaza(context), GX, 471f, 16f, Cul.TEXT, 222f, Paint.Align.CENTER) }
         c.restore()
     }
-    /** Bara verticala F-E. Benzina nu vine prin OBD la Aygo 2006: nivelul e estimat din registrul de alimentari si consum, scris cu "≈". */
-    private fun combustibil(c: Canvas, litri: Double?) {
-        val f = litri?.let { (it / Registru.REZERVOR).coerceIn(0.0, 1.0) }
+    /**
+     * Benzina, ca in bordul Aygo: 6 linii (35 L, o linie ≈ 5,8 L). Nu vine prin OBD la Aygo 2006: e estimata din registru si consum,
+     * de aceea "≈". Sus: cati km mai ajunge, la consumul tau mediu. Ultima linie clipeste galben, ca rezerva din bord.
+     */
+    private fun combustibil(c: Canvas, litri: Double?, km: Double?) {
+        val n = litri?.let { ro.aygo.obd.Consum.linii(it) }
         c.scrie(context.getString(R.string.comb), 46f, 32f, 13f, Cul.STINS, 64f, Paint.Align.CENTER, true)
         c.scrie("⛽", 46f, 60f, 20f, Cul.TEXT, al = Paint.Align.CENTER)
-        val jos = f != null && litri < 5
-        c.scrie(if (f == null) "—" else "${Math.round(f * 100)}%", 46f, 88f, 18f, if (f == null) Cul.STINS else if (jos) Cul.GALBEN else Cul.TEXT, 64f, Paint.Align.CENTER, true)
-        c.scrie(if (litri == null) context.getString(R.string.comb_seteaza) else "≈${Format.nr(litri, 0)} L", 46f, 106f, 12f, Cul.STINS, 64f, Paint.Align.CENTER)
-        val n = 16; val sus = 120f; val pasS = (470f - sus) / n; val pline = if (f == null) 0 else Math.round(f * n).toInt()
-        for (i in 0 until n) {
-            val y2 = 470f - i * pasS; val y1 = y2 - pasS + 5
-            val plin = i < pline
-            val cul = if (!plin) 0xFF1F2A3A.toInt() else if (pline <= 3) Cul.GALBEN else 0xFF3B9EF0.toInt()
-            p.color = cul; r.set(42f, y1, 70f, y2); c.drawRoundRect(r, 3f, 3f, p)
+        val jos = n != null && n <= 1
+        c.scrie(km?.let { "≈" + Math.round(it) } ?: "—", 46f, 88f, 18f, if (km == null) Cul.STINS else if (jos) Cul.GALBEN else Cul.TEXT, 64f, Paint.Align.CENTER, true)
+        c.scrie(if (litri == null) context.getString(R.string.comb_seteaza) else "km · ${Format.nr(litri, 0)} L", 46f, 106f, 12f, Cul.STINS, 64f, Paint.Align.CENTER)
+        val sus = 124f; val pasS = (470f - sus) / ro.aygo.obd.Consum.LINII; val clipeste = jos && (System.currentTimeMillis() / 500) % 2 == 0L
+        for (i in 0 until ro.aygo.obd.Consum.LINII) {
+            val y2 = 470f - i * pasS; val y1 = y2 - pasS + 8
+            val plin = n != null && i < n
+            val cul = if (!plin || clipeste) 0xFF1F2A3A.toInt() else if (jos) Cul.GALBEN else 0xFF3B9EF0.toInt()
+            p.color = cul; r.set(42f, y1, 70f, y2); c.drawRoundRect(r, 4f, 4f, p)
         }
-        for ((t, k) in listOf("F" to 1f, "¾" to 0.75f, "½" to 0.5f, "¼" to 0.25f, "E" to 0f)) c.scrie(t, 28f, 470f - (470f - sus) * k + (if (k == 1f) 12f else if (k == 0f) -4f else 5f), 12f, Cul.STINS, al = Paint.Align.CENTER)
+        if (jos) postInvalidateDelayed(500)
+        c.scrie("F", 28f, sus + 12f, 12f, Cul.STINS, al = Paint.Align.CENTER); c.scrie("E", 28f, 466f, 12f, Cul.STINS, al = Paint.Align.CENTER)
     }
     private fun erori(c: Canvas, x: Float, y: Float, activ: Boolean) {
         val n = if (!activ || Live.scanat == 0L || Live.memorate == null) null else (Live.memorate.orEmpty() + Live.asteptare.orEmpty() + Live.permanente.orEmpty()).distinct().size

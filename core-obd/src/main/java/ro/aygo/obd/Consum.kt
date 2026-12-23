@@ -35,4 +35,25 @@ object Consum {
 
     /** L/100 km; null sub 5 km/h (pe loc se arata L/h). */
     fun la100(litriPeOra: Double, viteza: Double): Double? = if (viteza < 5) null else litriPeOra / viteza * 100
+
+    /** Rezervorul Aygo 1.0 (2006), dupa cartea tehnica; rezerva e inclusa in ei. */
+    const val REZERVOR = 35.0
+    /** Bordul arata benzina in 6 linii, nu cu ac. */
+    const val LINII = 6
+    private const val PE_LINIE = REZERVOR / LINII
+    /** Cate linii aprinse arata bordul pentru [litri]: o linie se stinge abia cand portiunea ei s-a golit toata. */
+    fun linii(litri: Double): Int = Math.ceil(litri / PE_LINIE - 1e-6).toInt().coerceIn(0, LINII)
+    /** Ce inseamna [n] linii vazute in bord: mijlocul portiunii celei de sus, rotunjit la 0,1 L. */
+    fun litriDinLinii(n: Int): Double = Math.round((n.coerceIn(0, LINII) - 0.5).coerceAtLeast(0.25) * PE_LINIE * 10) / 10.0
+    /** Km pana se goleste rezervorul, la consumul [l100] (l/100 km). */
+    fun autonomie(litri: Double, l100: Double): Double? = if (l100 <= 0) null else litri / l100 * 100
+    /**
+     * Consumul mediu (l/100 km) din drumuri, cele mai noi primele: (km, litri masurati sau null).
+     * Se iau doar drumurile de peste 2 km cu benzina masurata, pana se strang ~300 km; sub 20 km nu se stie.
+     */
+    fun consumMediu(drumuri: List<Pair<Double, Double?>>): Double? {
+        var km = 0.0; var l = 0.0
+        for ((k, x) in drumuri) { if (x == null || k <= 2) continue; if (km >= 300) break; km += k; l += x }
+        return if (km < 20) null else l / km * 100
+    }
 }

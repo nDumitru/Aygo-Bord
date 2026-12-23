@@ -46,7 +46,7 @@
   <string name="f_leg">Motorul merge, mă leg de calculator…</string>
   <string name="s_boot">Deschide bordul când pornește tableta</string><string name="s_boot2">Sigla animată, apoi direct ecranul principal</string>
   <string name="turatie">TURAȚIE</string><string name="avans">AVANS APRINDERE</string><string name="t_inapoi">ÎNAPOI</string><string name="t_inainte">ÎNAINTE</string><string name="t_pauza">PAUZĂ</string><string name="t_canta">PORNEȘTE</string><string name="mil_da">MARTOR: APRINS</string><string name="mil_nu">MARTOR: STINS</string><string name="b_erori">ERORI: %1$d</string><string name="drum">DRUM</string><string name="b_oprit">OBD: OPRIT</string>
-  <string name="registru">Kilometraj și benzină</string><string name="reg_gol">Aygo nu le trimite prin OBD. Scrie-le o dată și aplicația ține socoteala.</string><string name="reg_km">Scrie kilometrii din bord</string><string name="reg_km2">Copiază numărul de pe bordul mașinii. Aplicația adună apoi drumurile făcute cu ea pornită.</string><string name="reg_km3">km din bord</string><string name="reg_plin">Am făcut plinul</string><string name="reg_plin2">Câți litri au intrat? De la al doilea plin, estimarea se corectează singură. Trip-ul revine la 0. Poți lăsa gol.</string><string name="reg_plin3">litri</string><string name="reg_litri">Scrie câtă benzină mai e</string><string name="reg_litri2">Aproximativ, după acul din bord. Rezervorul plin are 35 de litri.</string><string name="reg_litri3">litri în rezervor</string>
+  <string name="registru">Kilometraj și benzină</string><string name="reg_gol">Aygo nu le trimite prin OBD. Scrie-le o dată și aplicația ține socoteala.</string><string name="reg_km">Scrie kilometrii din bord</string><string name="reg_km2">Copiază numărul de pe bordul mașinii. Aplicația adună apoi drumurile făcute cu ea pornită.</string><string name="reg_km3">km din bord</string><string name="reg_plin">Am făcut plinul</string><string name="reg_plin2">Câți litri au intrat? De la al doilea plin, estimarea se corectează singură. Trip-ul revine la 0. Poți lăsa gol.</string><string name="reg_plin3">litri</string><string name="reg_litri">Scrie câtă benzină mai e</string><string name="reg_litri2">Rezervorul are 35 de litri, cu tot cu rezervă (cartea tehnică).</string><string name="reg_litri3">litri în rezervor</string>
   <string name="s_toyota">Test comenzi Toyota</string><string name="s_toyota2">Doar citire: motor și bord, caută și km și benzină. Cu mașina pe loc, cam 30 s</string>
   <string name="srv">SERVICE (parolă)</string><string name="srv_parola">Aici stau comenzile care schimbă ceva în mașină. Scrie parola.</string><string name="srv_gresit">Parolă greșită.</string><string name="srv_lista">Apasă (i) ca să citești ce face comanda, înainte să o alegi.</string><string name="srv_sterge_i">CE FACE\nȘterge din calculatorul motorului codurile de eroare, cadrul înghețat și rezultatele testelor interne și stinge martorul motor.\n\nCE NU FACE\nNu repară nimic. Dacă problema există încă, eroarea și martorul revin.\n\nDUPĂ ȘTERGERE\nTestele interne pornesc de la zero; cer câteva zile de mers normal. Nu șterge chiar înainte de ITP. Ralantiul poate fi puțin diferit la început.\n\nCÂND\nContactul pus, motorul oprit, după ce ai notat codurile. Istoricul din tabletă rămâne.\n\nCOMANDA TRIMISĂ\nOBD serviciul 04. Nu a fost încă încercată pe mașina ta.</string>
   <string name="reg_trip">Scrie trip-ul din bord</string><string name="reg_trip2">Pune 0 ca să-l resetezi. Se resetează singur când apeși „Am făcut plinul”.</string>
@@ -86,7 +86,7 @@
   <string name="ulei_info">Intervalul: %1$d km sau 12 luni. Aplicația te anunță cu 500 km sau 14 zile înainte. Km sunt cei estimați din registru, deci verifică și bordul mașinii.</string>
   <string name="ulei_acum">Am schimbat acum</string>
   <string name="ulei_interval">Interval</string>
-  <string name="al_benzina">Rezervă: au mai rămas ≈ %1$s L (estimat)</string>
+  <string name="al_benzina">Rezervă: ≈ %1$s L, mai ajunge ≈ %2$s km (estimat)</string>
   <string name="act_ocupat">Actualizarea e deja în curs.</string>
   <string name="act_baterie">Bateria tabletei e sub 25%. Pune tableta la încărcat și încearcă din nou, ca instalarea să nu se oprească la jumătate.</string>
   <string name="jurnal_salveaza">Salvează jurnalul</string>
@@ -136,4 +136,9 @@
   <string name="s_uita_gol">Încă nimic învățat</string>
   <string name="uita_text">Se șterg profilul mașinii, reglajul ales al adaptorului și toate probele Toyota strânse în mers. Drumurile și erorile rămân. Folosește când ai schimbat mașina, calculatorul motorului sau adaptorul.</string>
   <string name="uita_gata">Am uitat profilul; adaptorul revine la reglajul obișnuit.</string>
+  <string name="reg_linii">%1$d linii (≈ %2$s L)</string>
+  <string name="reg_clipeste">Ultima linie clipește (rezervă, ≈ 2 L)</string>
+  <string name="reg_exact">Știu litrii, îi scriu</string>
+  <string name="reg_ajunge">ajunge ≈ %1$s km (la %2$s l/100)</string>
+  <string name="reg_linie">%1$d linie (≈ %2$s L)</string>
 </resources>

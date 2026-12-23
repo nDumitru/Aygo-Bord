@@ -249,7 +249,7 @@ class ObdService : Service() {
         val apa = Live.v(Pid.COOLANT)
         if (rpm != null && apa != null && rpm > 3500 && apa < 50) { if (rece == 0L) rece = t; if (t - rece > 3000) alerta("rece", text.getString(R.string.al_rece, apa.toInt())) } else rece = 0
         // rezerva si uleiul: estimate, deci se spun rar
-        registru.litri?.let { if (it < 5) alerta("benzina", text.getString(R.string.al_benzina, Format.nr(it, 0)), 1200000) }
+        registru.litri?.let { if (ro.aygo.obd.Consum.linii(it) <= 1) alerta("benzina", text.getString(R.string.al_benzina, Format.nr(it, 0), registru.kmRamasi()?.let { k -> Math.round(k).toString() } ?: "?"), 1200000) }
         if (registru.uleiAproape()) alerta("ulei", text.getString(R.string.ulei) + ": " + textUlei(text, registru), 4 * 3600000L)
         if (Live.alerta != null && t - ultimaAlerta > 12000) Live.alerta = null
     }

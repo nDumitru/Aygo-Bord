@@ -108,6 +108,22 @@ fun main() {
     verifica("taiere: ralanti", Consum.taiereInjectie(0.0, 850.0, 10.6, 10.6, 0.02), false)
     verifica("l/100 la 50", Consum.la100(3.0, 50.0), 6.0)
     verifica("l/100 pe loc", Consum.la100(0.6, 2.0), null)
+    // rezervorul: 35 L, in bord 6 linii (o linie ≈ 5,8 L); o linie se stinge abia cand s-a golit toata
+    verifica("6 linii plin", Consum.linii(35.0), 6)
+    verifica("6 linii la 30 L", Consum.linii(30.0), 6)
+    verifica("5 linii la 29 L", Consum.linii(29.0), 5)
+    verifica("1 linie la 3 L", Consum.linii(3.0), 1)
+    verifica("0 linii gol", Consum.linii(0.0), 0)
+    verifica("peste rezervor tot 6", Consum.linii(40.0), 6)
+    verifica("3 linii -> mijlocul liniei a treia", Consum.litriDinLinii(3), 14.6)
+    verifica("6 linii -> 32.1", Consum.litriDinLinii(6), 32.1)
+    verifica("autonomie 10 L la 5 l/100", Consum.autonomie(10.0, 5.0), 200.0)
+    verifica("autonomie fara consum", Consum.autonomie(10.0, 0.0), null)
+    // consumul mediu: din drumurile recente cu benzina masurata, pana la ~300 km; prea putini km -> nu se stie
+    verifica("mediu 2 drumuri", Consum.consumMediu(listOf(100.0 to 5.0, 100.0 to 7.0)), 6.0)
+    verifica("mediu sare drumuri fara litri si scurte", Consum.consumMediu(listOf(50.0 to null, 1.0 to 0.5, 100.0 to 6.0)), 6.0)
+    verifica("mediu doar ultimii ~300 km", Consum.consumMediu(listOf(150.0 to 9.0, 150.0 to 9.0, 300.0 to 30.0)), 6.0)
+    verifica("mediu prea putini km", Consum.consumMediu(listOf(10.0 to 1.0)), null)
     // inelul de progres: procent care nu scade, cat a trecut si cat mai e
     val pr = Progres("Raport", 10, 0L)
     verifica("progres 0", pr.procent, 0)

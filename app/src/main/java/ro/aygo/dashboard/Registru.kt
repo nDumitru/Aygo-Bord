@@ -10,8 +10,22 @@ import android.widget.LinearLayout
  * Kilometrajul si benzina, tinute de aplicatie: Aygo 2006 nu le trimite prin OBD.
  * Pornesc de la ce scrie utilizatorul; se aduna numai drumurile facute cu aplicatia conectata, de aceea apar cu "≈".
  */
-class Registru(c: Context) {
-    companion object { const val REZERVOR = 35.0 }
+class Registru(private val c: Context) {
+    companion object {
+        const val REZERVOR = ro.aygo.obd.Consum.REZERVOR
+        /** Pana se strang destui km masurati: un Aygo 1.0 obisnuit, amestecat oras si drum. */
+        const val CONSUM_TIPIC = 5.5
+        @Volatile private var mediu: Double? = null
+        @Volatile private var cand = 0L
+    }
+    /** Consumul cu care se socotesc km ramasi: media drumurilor tale (corectata la plinuri), reluata o data pe minut, in fundal. */
+    fun l100(): Double {
+        val t = System.currentTimeMillis()
+        if (t - cand > 60000) { cand = t; Thread { mediu = runCatching { ro.aygo.obd.Consum.consumMediu(ro.aygo.date.Baza.ia(c).drumuri().map { it.km to it.litri }) }.getOrNull() }.start() }
+        return mediu?.let { it * factor } ?: CONSUM_TIPIC
+    }
+    /** Km pana la gol, cu benzina estimata si consumul de mai sus. */
+    fun kmRamasi(): Double? = litri?.let { ro.aygo.obd.Consum.autonomie(it, l100()) }
     private val p = Setari(c).p
     private fun d(k: String): Double? = p.getString(k, null)?.toDoubleOrNull()
     private fun pune(vararg v: Pair<String, Double?>) { p.edit().apply { for ((k, x) in v) if (x == null) remove(k) else putString(k, x.toString()) }.apply() }
@@ -70,7 +84,17 @@ fun dialogRegistru(c: Context, gata: () -> Unit) {
             0 -> cere(R.string.reg_km, R.string.reg_km2, R.string.reg_km3, r.km?.toLong()?.toString() ?: "") { v -> if (v != null && v in 0.0..999999.0) r.scrieKm(v) }
             1 -> cere(R.string.reg_trip, R.string.reg_trip2, R.string.reg_km3, r.trip?.let { Format.nr(it, 1) } ?: "0") { v -> if (v != null && v in 0.0..9999.0) r.scrieTrip(v) }
             2 -> cere(R.string.reg_plin, R.string.reg_plin2, R.string.reg_plin3, "") { v -> r.plin(v?.takeIf { it in 1.0..45.0 }) }
-            else -> cere(R.string.reg_litri, R.string.reg_litri2, R.string.reg_litri3, r.litri?.toInt()?.toString() ?: "") { v -> if (v != null) r.scrieLitri(v) }
+            else -> {
+                // ca in bord: cate linii se vad; sau litrii, daca ii stii
+                val opt = (6 downTo 1).map { n -> c.getString(if (n == 1) R.string.reg_linie else R.string.reg_linii, n, Format.nr(ro.aygo.obd.Consum.litriDinLinii(n), 0)) } + c.getString(R.string.reg_clipeste) + c.getString(R.string.reg_exact)
+                AlertDialog.Builder(c).setTitle(R.string.reg_litri).setItems(opt.toTypedArray()) { _, k ->
+                    when (k) {
+                        in 0..5 -> { r.scrieLitri(ro.aygo.obd.Consum.litriDinLinii(6 - k)); gata() }
+                        6 -> { r.scrieLitri(2.0); gata() }
+                        else -> cere(R.string.reg_litri, R.string.reg_litri2, R.string.reg_litri3, r.litri?.toInt()?.toString() ?: "") { v -> if (v != null) r.scrieLitri(v) }
+                    }
+                }.setNegativeButton(R.string.nu, null).show()
+            }
         }
     }.setNegativeButton(R.string.nu, null).show()
 }
