@@ -71,10 +71,13 @@ object Corelare {
                 if (bun >= 0.95) l.add(Gasit(id, poz, 1, "AC", 1.0, 0.0, bun, p.size, bit))
             }
         }
-        // pentru aceeasi valoare la aceeasi pozitie ramane potrivirea cea mai buna (perechea bate octetul de sus)
-        return l.groupBy { Triple(it.poz, it.ce, it.bit) }.values.map { g -> g.maxWith(compareBy({ kotlin.math.abs(it.r) }, { it.lat })) }
-            .let { x -> x.filter { g -> g.lat == 2 || x.none { it.lat == 2 && it.poz == g.poz && it.ce == g.ce && kotlin.math.abs(it.r) >= kotlin.math.abs(g.r) } } }
-            .sortedByDescending { kotlin.math.abs(it.r) }
+        // pe aceiasi octeti ramane doar potrivirea cea mai buna: valorile care doar merg impreuna cu ea (viteza cu turatia,
+        // presiunea cu clapeta) cad; perechea bate octetul singur numai daca e vizibil mai buna (altfel al doilea octet sta pe loc)
+        val bune = l.filter { it.bit < 0 }.sortedWith(compareByDescending<Gasit> { kotlin.math.abs(it.r) + (if (it.lat == 1) 1e-9 else 0.0) }.thenBy { it.lat })
+        val ales = ArrayList<Gasit>()
+        for (g in bune) if (ales.none { a -> g.poz < a.poz + a.lat && a.poz < g.poz + g.lat }) ales.add(g)
+        val biti = l.filter { it.bit >= 0 }.groupBy { it.poz to it.bit }.values.map { g -> g.maxBy { it.r } }
+        return (ales + biti).sortedByDescending { kotlin.math.abs(it.r) }
     }
 
     /** Dreapta y = a*x + b si corelatia r; null cand x sau y stau pe loc. */

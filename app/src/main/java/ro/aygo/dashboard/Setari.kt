@@ -10,7 +10,19 @@ import java.util.Locale
 class Setari(c: Context) {
     val p: SharedPreferences = c.applicationContext.getSharedPreferences("aod", 0)
     private fun scrie(f: SharedPreferences.Editor.() -> Unit) = p.edit().apply(f).apply()
-    var adaptor: Adaptor? get() = Adaptor.din(p.getString("adaptor", null)); set(v) = scrie { putString("adaptor", v?.toString()); remove("cale") }
+    var adaptor: Adaptor? get() = Adaptor.din(p.getString("adaptor", null)); set(v) = scrie {
+        // cel de dinainte (si felul in care s-a legat) ramane tinut minte, ca sa se poata reveni la el fara sa fie de fata
+        val vechi = p.getString("adaptor", null)
+        if (vechi != null && vechi != v?.toString()) { putString("adaptor_vechi", vechi); putString("cale_vechi", p.getString("cale", null)) }
+        putString("adaptor", v?.toString()); remove("cale")
+    }
+    val adaptorVechi: Adaptor? get() = Adaptor.din(p.getString("adaptor_vechi", null))
+    /** Schimba intre adaptorul de acum si cel de dinainte, cu tot cu felul de legare stiut. */
+    fun revinoLaAdaptorulVechi() {
+        val a = p.getString("adaptor", null); val c = p.getString("cale", null)
+        val v = p.getString("adaptor_vechi", null) ?: return; val cv = p.getString("cale_vechi", null)
+        scrie { putString("adaptor", v); if (cv != null) putString("cale", cv) else remove("cale"); putString("adaptor_vechi", a); putString("cale_vechi", c) }
+    }
     /** Felul de legatura care a mers ultima data. */
     var cale: String? get() = p.getString("cale", null); set(v) = scrie { putString("cale", v) }
     var limba: String get() = p.getString("limba", "ro")!!; set(v) = scrie { putString("limba", v) }

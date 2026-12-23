@@ -131,4 +131,10 @@
   <string name="asc_pornit">Listening to the line. See the ring in Diagnosis.</string>
   <string name="asc_oprit">Listening stops; the file is in rapoarte/ascultare_….txt</string>
   <string name="asc_text">To learn what the Toyota reads mean with Techstream:\n\n1. Plug a Y cable (OBD splitter) into the car socket.\n2. Techstream cable (laptop) on one branch, the tablet adapter on the other.\n3. Start listening here, then open Data List in Techstream.\n\nThe tablet sends NOTHING to the car: it only writes everything on the line (what Techstream asks and what the car answers), with exact times, to rapoarte/ascultare_….txt. Take Techstream screenshots at the same times.\n\nIt stops by itself after 30 minutes or when you tap here again. Some cheap adapters cannot listen on the K-line; then the file stays empty.</string>
+  <string name="s_revino">Switch back to adapter %1$s</string>
+  <string name="s_uita">Forget what was learned about the car</string>
+  <string name="s_uita2">Profile from %1$s · tap to delete</string>
+  <string name="s_uita_gol">Nothing learned yet</string>
+  <string name="uita_text">Deletes the car profile, the chosen adapter timing and all Toyota samples collected while driving. Trips and codes stay. Use it after changing car, engine computer or adapter.</string>
+  <string name="uita_gata">Profile forgotten; the adapter goes back to default timing.</string>
 </resources>

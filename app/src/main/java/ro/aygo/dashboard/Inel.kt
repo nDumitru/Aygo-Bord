@@ -116,15 +116,16 @@ private fun textInvatat(a: Context): String {
     fun t(x: String, y: String) = if (ro) x else y
     val p = st.profil ?: return t("PROFILUL MAȘINII\n  încă neînvățat: apasă „Învățare completă” (~3 min, mașina pe loc, contactul pus)\n\n", "CAR PROFILE\n  not learned yet: press “Full learning” (~3 min, car stopped, ignition on)\n\n")
     val sb = StringBuilder(t("PROFILUL MAȘINII (învățat ", "CAR PROFILE (learned ") + java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(java.util.Date(p.t)) + ")\n")
-    sb.append(t("  Linii: ", "  Lines: ")).append(p.linii.entries.joinToString("  ·  ") { (k, v) -> (Linie.din(k)?.let { it.nume.removePrefix("ISO ").substringBefore(" KWP") + (if (k == "4") " 5b" else if (k == "5") " fast" else "") } ?: k) + ": " + (v?.let { "✓ " + durataScurta(it) } ?: "—") }).append("\n")
+    sb.append(t("  Linii: ", "  Lines: ")).append(p.linii.entries.joinToString("  ·  ") { (k, v) -> (Linie.din(k)?.let { l -> if (l.can) "CAN " + l.nume.substringAfter("CAN ") + " " + l.kbit.toInt() + "k" else l.nume.removePrefix("ISO ").substringBefore(" KWP") + (if (k == "4") " 5b" else if (k == "5") " fast" else "") } ?: k) + ": " + (v?.let { "✓ " + durataScurta(it) } ?: "—") }).append("\n")
     if (p.tacute.isNotEmpty()) sb.append(t("  Nu răspund niciodată (nu le mai întreb): ", "  Never answer (no longer asked): ")).append(p.tacute.joinToString(", ")).append("\n")
     sb.append(t("  Citiri Toyota: ", "  Toyota reads: ")).append(if (p.toyota.isEmpty()) "—" else p.toyota.entries.joinToString("  ") { "21%02X(%d)".format(it.key, it.value) })
     if (p.oglinda) sb.append(t("\n  (2100–217F repetă valorile standard)", "\n  (2100–217F mirror the standard values)"))
     p.calibrare?.let { sb.append(t("\n  Calibrare: ", "\n  Calibration: ")).append(it) }
     sb.append("\n\n").append(t("CE AM ÎNVĂȚAT DIN CITIRILE TOYOTA", "WHAT THE TOYOTA READS MEAN")).append("\n")
     if (p.toyota.isEmpty()) return sb.append("  —\n\n").toString()
-    val b = Baza.ia(a); val n = b.numarToyota(); var ceva = false
+    val b = Baza.ia(a); val n = b.numarToyota(); val fel = b.feluriToyota(); var ceva = false
     for (id in p.toyota.keys) {
+        if ((n[id] ?: 0) >= ObdService.PE_LOC && (fel[id] ?: 0) <= 1) { sb.append("  21%02X: ".format(id)).append(t("stă pe loc (listă sau constantă), nu se mai cere", "never changes (list or constant), no longer asked")).append("\n"); continue }
         val g = Corelare.cauta(id, b.probeToyota(id))
         sb.append("  21%02X: %d/%d ".format(id, n[id] ?: 0, ObdService.OBSERVARI)).append(t("probe", "samples")).append("\n")
         for (x in g.take(4)) { ceva = true; sb.append(if (x.sigur) "    ✓ " else "    ? ").append(x.text().substringAfter(' ').replace(x.ce, if (x.ce == "AC") "A/C" else a.numePid(x.ce))).append("\n") }

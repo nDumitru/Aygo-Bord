@@ -192,6 +192,13 @@ fun main() {
     verifica("corelare fara zgomot", gas.none { it.poz == 1 }, true)
     verifica("corelare fara viteza", gas.none { it.ce == "SPEED" }, true)
     verifica("corelare putine probe", Corelare.cauta(0xE1, probe.take(10)).isEmpty(), true)
+    // valori care merg impreuna (in treapta viteza urmeaza turatia): pe aceiasi octeti ramane doar potrivirea cea mai buna
+    val leg2 = ArrayList<Pair<IntArray, Map<String, Double>>>()
+    repeat(150) { i -> val rpm = 900.0 + i * 15; val r4 = (rpm * 4).toInt(); val cl = 10.0 + (i % 40) * 2
+        leg2.add(intArrayOf(r4 shr 8, r4 and 255, (cl * 2.55).toInt(), 0) to mapOf("RPM" to r4 / 4.0, "SPEED" to rpm / 40 + (i % 3), "THROTTLE" to (cl * 2.55).toInt() / 2.55, "MAP" to 25 + (cl * 2.55).toInt() / 2.55 * 1.1 + (i % 5))) }
+    val g2 = Corelare.cauta(0xE1, leg2)
+    verifica("suprapuse: doar turatia pe 0-1", g2.filter { it.poz <= 1 }.map { it.ce }, listOf("RPM"))
+    verifica("suprapuse: clapeta octet singur", g2.filter { it.poz >= 2 }.map { it.ce to it.lat }, listOf("THROTTLE" to 1))
     // A/C: un bit care urmeaza butonul
     val pac = probe.mapIndexed { i, (b, m) -> intArrayOf(b[0], (if (i % 50 < 25) 0x08 else 0) or 0x01) to m }
     verifica("corelare bit A/C", Corelare.cauta(0xE1, pac).firstOrNull { it.ce == "AC" }?.let { it.poz to it.bit }, 1 to 3)

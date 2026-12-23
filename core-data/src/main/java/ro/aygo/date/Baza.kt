@@ -59,7 +59,10 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
         writableDatabase.execSQL("DELETE FROM trips WHERE id NOT IN (SELECT DISTINCT trip FROM samples)")
         writableDatabase.execSQL("DELETE FROM toyota_obs WHERE rowid NOT IN (SELECT rowid FROM toyota_obs ORDER BY t DESC LIMIT 60000)")
     }
+    fun stergeToyota() { writableDatabase.delete("toyota_obs", null, null) }
     fun scrieToyota(t: Long, id: Int, date: IntArray) { writableDatabase.insert("toyota_obs", null, ContentValues().apply { put("t", t); put("id", id); put("hex", date.joinToString("") { "%02X".format(it) }) }) }
+    /** Cate valori diferite a dat fiecare citire Toyota (1 = sta pe loc: o lista sau o constanta). */
+    fun feluriToyota(): Map<Int, Int> = readableDatabase.rawQuery("SELECT id, count(DISTINCT hex) FROM toyota_obs GROUP BY id", null).use { q -> val m = HashMap<Int, Int>(); while (q.moveToNext()) m[q.getInt(0)] = q.getInt(1); m }
     fun numarToyota(): Map<Int, Int> = readableDatabase.rawQuery("SELECT id, count(*) FROM toyota_obs GROUP BY id", null).use { q -> val m = HashMap<Int, Int>(); while (q.moveToNext()) m[q.getInt(0)] = q.getInt(1); m }
     /**
      * Probele pentru corelare: fiecare citire Toyota alaturi de valorile standard (si A/C) din citirea cea mai apropiata,

@@ -123,6 +123,8 @@ class ObdService : Service() {
         val tacute = Tacute(); var sariteInainte = emptyList<Pid>()
         // observarea citirilor Toyota din profil: una la cateva cicluri, cu motorul pornit, pana are destule probe fiecare
         val obsToyota = st.profil?.toyota?.keys?.toList().orEmpty(); val numar = HashMap(if (obsToyota.isEmpty()) emptyMap() else baza.numarToyota()); var io = 0
+        // cele care stau pe loc (liste, constante) nu mai merita timpul de pe linie: dupa PE_LOC probe identice se lasa
+        val feluri = HashMap(if (obsToyota.isEmpty()) emptyMap() else baza.feluriToyota()); val prima = HashMap<Int, String>()
         while (viu) {
             cereri.poll()?.let { it(e) }
             val stinse = st.stinse
@@ -152,8 +154,13 @@ class ObdService : Service() {
             }
             drum.proba()
             if (obsToyota.isNotEmpty() && ciclu % 3 == 2 && (r[Pid.RPM] ?: 0.0) > 0) {
-                val de = obsToyota.filter { (numar[it] ?: 0) < OBSERVARI }
-                if (de.isNotEmpty()) { val id = de[io++ % de.size]; e.blocToyota(id)?.let { baza.scrieToyota(System.currentTimeMillis(), id, it); numar[id] = (numar[id] ?: 0) + 1 } }
+                val de = obsToyota.filter { (numar[it] ?: 0) < OBSERVARI && !((numar[it] ?: 0) >= PE_LOC && (feluri[it] ?: 0) <= 1) }
+                if (de.isNotEmpty()) { val id = de[io++ % de.size]; e.blocToyota(id)?.let { b ->
+                    baza.scrieToyota(System.currentTimeMillis(), id, b); numar[id] = (numar[id] ?: 0) + 1
+                    val h = b.joinToString("") { "%02X".format(it) }
+                    if (feluri[id] == null) feluri[id] = 1
+                    if (prima.getOrPut(id) { h } != h && (feluri[id] ?: 0) < 2) feluri[id] = 2
+                } }
             }
             alerte()
             if (++ciclu == 12) JurnalObd.amanuntit = false // de aici in colo doar evenimentele, nu fiecare citire
@@ -184,7 +191,7 @@ class ObdService : Service() {
     private fun asculta(e: Elm) {
         faza(Faza.CONECTARE); Live.detaliu = text.getString(R.string.asc_detaliu); jurnal("--- doar ascultare")
         val t0 = System.currentTimeMillis(); val total = maxOf(1, ((st.ascultarePana - t0) / 1000).toInt())
-        val p = incepe(this, "ascultare", R.string.pr_ascultare, total)
+        val p = incepe(this, "ascultare", R.string.pr_ascultare, total, total * 1000L)
         Live.ascultate = 0; Live.cereriVazute.clear()
         val d = java.io.File(getExternalFilesDir(null), "rapoarte").apply { mkdirs() }
         val f = java.io.File(d, "ascultare_" + java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT).format(java.util.Date(t0)) + ".txt")
@@ -328,8 +335,8 @@ class ObdService : Service() {
             return true
         }
         /** Porneste inelul de progres din diagnoza. */
-        private fun incepe(s: ObdService, cheie: String, titlu: Int, total: Int) =
-            Progres(s.text.getString(titlu), total, System.currentTimeMillis(), s.st.durata(cheie)).also { Live.progres = it }
+        private fun incepe(s: ObdService, cheie: String, titlu: Int, total: Int, estimat: Long? = s.st.durata(cheie)) =
+            Progres(s.text.getString(titlu), total, System.currentTimeMillis(), estimat).also { Live.progres = it }
         /** Opreste inelul: gata (cu fisierul salvat) sau oprit cu motiv. Durata buna se tine minte pentru data viitoare. */
         fun termina(p: Progres, cheie: String, fisier: String? = null, esuat: String? = null) {
             if (p.gata) return
@@ -357,6 +364,8 @@ class ObdService : Service() {
         }
         /** Cate probe se strang pentru fiecare citire Toyota (~10-15 min de mers fiecare). */
         const val OBSERVARI = 2000
+        /** Dupa atatea probe identice, o citire Toyota se socoteste fixa si nu se mai cere. */
+        const val PE_LOC = 40
         /** Invatarea completa: liniile, comenzile care tac, citirile Toyota si reglajul adaptorului. Numai cu masina pe loc. */
         fun invatare(gata: (Profil) -> Unit): Boolean {
             val s = acum ?: return false; if (Live.faza != Faza.ACTIV || (Live.v(Pid.SPEED) ?: 0.0) > 0 || Live.scaneaza || scanareActiva.isNotEmpty()) return false

@@ -130,4 +130,10 @@
   <string name="asc_pornit">Ascult linia. Vezi inelul din Diagnoză.</string>
   <string name="asc_oprit">Ascultarea se oprește; fișierul e în rapoarte/ascultare_….txt</string>
   <string name="asc_text">Pentru a afla ce înseamnă citirile Toyota cu ajutorul Techstream:\n\n1. Pune un cablu Y (splitter OBD) în priza mașinii.\n2. Pe o ramură cablul Techstream (laptop), pe cealaltă adaptorul tabletei.\n3. Pornește aici ascultarea, apoi în Techstream deschide Data List.\n\nTableta NU trimite nimic mașinii: doar scrie tot ce trece pe linie (ce întreabă Techstream și ce răspunde mașina), cu ora exactă, în rapoarte/ascultare_….txt. Fă capturi de ecran în Techstream la aceleași ore.\n\nSe oprește singură după 30 de minute sau când apeși din nou aici. Unele adaptoare ieftine nu pot asculta pe linia K; atunci fișierul rămâne gol.</string>
+  <string name="s_revino">Revino la adaptorul %1$s</string>
+  <string name="s_uita">Uită ce a învățat despre mașină</string>
+  <string name="s_uita2">Profil din %1$s · atinge ca să-l ștergi</string>
+  <string name="s_uita_gol">Încă nimic învățat</string>
+  <string name="uita_text">Se șterg profilul mașinii, reglajul ales al adaptorului și toate probele Toyota strânse în mers. Drumurile și erorile rămân. Folosește când ai schimbat mașina, calculatorul motorului sau adaptorul.</string>
+  <string name="uita_gata">Am uitat profilul; adaptorul revine la reglajul obișnuit.</string>
 </resources>

@@ -111,6 +111,7 @@ class PaginaSetari(private val a: MainActivity, private val st: Setari) : Pagina
         sectiune(R.string.s_obd)
         val ad = st.adaptor
         rand(s(R.string.s_adaptor), if (ad == null) s(R.string.f_fara) else "${ad.nume} · ${ad.adresa}" + if (Live.elm.isEmpty()) "" else " · ${Live.elm}") { a.cautaAdaptor { arata() } }
+        st.adaptorVechi?.let { v -> rand(s(R.string.s_revino, v.nume), v.adresa) { st.revinoLaAdaptorulVechi(); ObdService.reconecteaza(a); postDelayed({ arata() }, 1500) } }
         rand(s(R.string.s_reconecteaza), mesajFaza(a)) { ObdService.reconecteaza(a); postDelayed({ arata() }, 2500) }
         rand(s(R.string.s_jurnal), s(R.string.s_jurnal2)) { AlertDialog.Builder(a).setTitle(R.string.s_jurnal).setMessage(JurnalObd.text().ifEmpty { "—" }).setPositiveButton(R.string.da, null)
             .setNeutralButton(R.string.jurnal_salveaza) { _, _ -> fundal({ JurnalObd.salveaza(a) }) { info(s(R.string.jurnal_salveaza), s(R.string.jurnal_salvat, it.name)) } }.show() }
@@ -122,6 +123,11 @@ class PaginaSetari(private val a: MainActivity, private val st: Setari) : Pagina
         rand(s(R.string.s_poate), s(R.string.s_poate2)) { AlertDialog.Builder(a).setTitle(R.string.s_poate).setMessage(R.string.poate_text).setPositiveButton(R.string.da, null).show() }
         rand(s(R.string.s_toyota), s(R.string.s_toyota2)) { if (ObdService.toyota { t -> if (isAttachedToWindow) AlertDialog.Builder(a).setTitle(R.string.s_toyota).setMessage(t).setPositiveButton(R.string.da, null).show() }) spune(s(R.string.raport_lucreaza)) else spune(mesajFaza(a)) }
         rand(s(R.string.s_scan), s(R.string.s_scan2)) { scanare() }
+        rand(s(R.string.s_uita), st.profil?.let { s(R.string.s_uita2, java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.ROOT).format(java.util.Date(it.t))) } ?: s(R.string.s_uita_gol)) {
+            AlertDialog.Builder(a).setTitle(R.string.s_uita).setMessage(R.string.uita_text).setPositiveButton(R.string.da) { _, _ ->
+                st.profil = null; st.reglaj = emptyList(); ro.aygo.date.Baza.ia(a).stergeToyota(); ObdService.reconecteaza(a); spune(s(R.string.uita_gata)); postDelayed({ arata() }, 1500)
+            }.setNegativeButton(R.string.nu, null).show()
+        }
         val pana = st.ascultarePana
         rand(s(R.string.s_asc), if (pana > System.currentTimeMillis()) s(R.string.s_asc_pornit, Live.ascultate, java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(pana))) else s(R.string.s_asc2)) {
             if (st.ascultarePana > System.currentTimeMillis()) { st.ascultarePana = 0; spune(s(R.string.asc_oprit)); postDelayed({ arata() }, 1500) }
