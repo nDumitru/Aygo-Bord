@@ -117,6 +117,12 @@ fun main() {
     verifica("peste rezervor tot 6", Consum.linii(40.0), 6)
     verifica("3 linii -> mijlocul liniei a treia", Consum.litriDinLinii(3), 14.6)
     verifica("6 linii -> 32.1", Consum.litriDinLinii(6), 32.1)
+    verifica("am pus 11.2 L peste 10 L", Consum.dupaAlimentare(10.0, 11.2), 21.2)
+    verifica("am pus prea mult -> rezervor plin", Consum.dupaAlimentare(30.0, 11.2), 35.0)
+    verifica("nu stiam cat era -> nu se stie", Consum.dupaAlimentare(null, 11.2), null)
+    verifica("plin corectat cu ce s-a pus intre timp", Consum.factorPlin(20.0, 10.0, 25.0, true), 1.2)
+    verifica("primul plin nu corecteaza", Consum.factorPlin(30.0, 0.0, 25.0, false), null)
+    verifica("plin prea departe de calcul nu corecteaza", Consum.factorPlin(10.0, 0.0, 30.0, true), null)
     verifica("autonomie 10 L la 5 l/100", Consum.autonomie(10.0, 5.0), 200.0)
     verifica("autonomie fara consum", Consum.autonomie(10.0, 0.0), null)
     // consumul mediu: din drumurile recente cu benzina masurata, pana la ~300 km; prea putini km -> nu se stie

@@ -41,8 +41,14 @@ class Registru(private val c: Context) {
     /** Plin facut: [pusi] litri au intrat. De la al doilea plin, diferenta fata de calcul corecteaza estimarea. */
     fun plin(pusi: Double?) {
         val calc = d("dePlin") ?: 0.0
-        if (pusi != null && p.getBoolean("aFostPlin", false) && calc > 5 && pusi / calc in 0.5..2.0) pune("factor" to pusi / calc)
-        pune("litri" to REZERVOR, "dePlin" to 0.0, "trip" to 0.0); p.edit().putBoolean("aFostPlin", true).apply()
+        if (pusi != null) ro.aygo.obd.Consum.factorPlin(pusi, d("pusIntre") ?: 0.0, calc, p.getBoolean("aFostPlin", false))?.let { pune("factor" to it) }
+        pune("litri" to REZERVOR, "dePlin" to 0.0, "pusIntre" to 0.0, "trip" to 0.0); p.edit().putBoolean("aFostPlin", true).apply()
+    }
+    /** Am pus [pusi] litri, nu pana la plin. Intoarce false daca nu se stia cat era in rezervor (atunci trebuie aflat din liniile bordului). */
+    fun pus(pusi: Double): Boolean {
+        pune("pusIntre" to (d("pusIntre") ?: 0.0) + pusi)
+        val nou = ro.aygo.obd.Consum.dupaAlimentare(litri, pusi) ?: return false
+        pune("litri" to nou); return true
     }
     // ---- schimbul de ulei: dupa km (daca bordul e setat) si dupa timp, ce vine intai ----
     val uleiKm: Double? get() = d("uleiKm")
@@ -79,22 +85,24 @@ fun dialogRegistru(c: Context, gata: () -> Unit) {
         val e = camp(h, v); val l = LinearLayout(c).apply { setPadding(c.ui(20), 0, c.ui(20), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }
         AlertDialog.Builder(c).setTitle(titlu).setMessage(text).setView(l).setNegativeButton(R.string.nu, null).setPositiveButton(R.string.da) { _, _ -> f(e.text.toString().replace(',', '.').toDoubleOrNull()); gata() }.show()
     }
-    AlertDialog.Builder(c).setTitle(R.string.registru).setItems(arrayOf(c.getString(R.string.reg_km), c.getString(R.string.reg_trip), c.getString(R.string.reg_plin), c.getString(R.string.reg_litri))) { _, i ->
+    // ca in bord: cate linii se vad; sau litrii, daca ii stii
+    fun linii(titlu: Int) {
+        val opt = (6 downTo 1).map { n -> c.getString(if (n == 1) R.string.reg_linie else R.string.reg_linii, n, Format.nr(ro.aygo.obd.Consum.litriDinLinii(n), 0)) } + c.getString(R.string.reg_clipeste) + c.getString(R.string.reg_exact)
+        AlertDialog.Builder(c).setTitle(titlu).setItems(opt.toTypedArray()) { _, k ->
+            when (k) {
+                in 0..5 -> { r.scrieLitri(ro.aygo.obd.Consum.litriDinLinii(6 - k)); gata() }
+                6 -> { r.scrieLitri(2.0); gata() }
+                else -> cere(R.string.reg_litri, R.string.reg_litri2, R.string.reg_litri3, r.litri?.toInt()?.toString() ?: "") { v -> if (v != null) r.scrieLitri(v) }
+            }
+        }.setNegativeButton(R.string.nu, null).show()
+    }
+    AlertDialog.Builder(c).setTitle(R.string.registru).setItems(arrayOf(c.getString(R.string.reg_km), c.getString(R.string.reg_trip), c.getString(R.string.reg_plin), c.getString(R.string.reg_pus), c.getString(R.string.reg_litri))) { _, i ->
         when (i) {
             0 -> cere(R.string.reg_km, R.string.reg_km2, R.string.reg_km3, r.km?.toLong()?.toString() ?: "") { v -> if (v != null && v in 0.0..999999.0) r.scrieKm(v) }
             1 -> cere(R.string.reg_trip, R.string.reg_trip2, R.string.reg_km3, r.trip?.let { Format.nr(it, 1) } ?: "0") { v -> if (v != null && v in 0.0..9999.0) r.scrieTrip(v) }
             2 -> cere(R.string.reg_plin, R.string.reg_plin2, R.string.reg_plin3, "") { v -> r.plin(v?.takeIf { it in 1.0..45.0 }) }
-            else -> {
-                // ca in bord: cate linii se vad; sau litrii, daca ii stii
-                val opt = (6 downTo 1).map { n -> c.getString(if (n == 1) R.string.reg_linie else R.string.reg_linii, n, Format.nr(ro.aygo.obd.Consum.litriDinLinii(n), 0)) } + c.getString(R.string.reg_clipeste) + c.getString(R.string.reg_exact)
-                AlertDialog.Builder(c).setTitle(R.string.reg_litri).setItems(opt.toTypedArray()) { _, k ->
-                    when (k) {
-                        in 0..5 -> { r.scrieLitri(ro.aygo.obd.Consum.litriDinLinii(6 - k)); gata() }
-                        6 -> { r.scrieLitri(2.0); gata() }
-                        else -> cere(R.string.reg_litri, R.string.reg_litri2, R.string.reg_litri3, r.litri?.toInt()?.toString() ?: "") { v -> if (v != null) r.scrieLitri(v) }
-                    }
-                }.setNegativeButton(R.string.nu, null).show()
-            }
+            3 -> cere(R.string.reg_pus, R.string.reg_pus2, R.string.reg_plin3, "") { v -> if (v != null && v in 0.5..40.0 && !r.pus(v)) linii(R.string.reg_pus_linii) }
+            else -> linii(R.string.reg_litri)
         }
     }.setNegativeButton(R.string.nu, null).show()
 }

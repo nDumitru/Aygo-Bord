@@ -45,6 +45,14 @@ object Consum {
     fun linii(litri: Double): Int = Math.ceil(litri / PE_LINIE - 1e-6).toInt().coerceIn(0, LINII)
     /** Ce inseamna [n] linii vazute in bord: mijlocul portiunii celei de sus, rotunjit la 0,1 L. */
     fun litriDinLinii(n: Int): Double = Math.round((n.coerceIn(0, LINII) - 0.5).coerceAtLeast(0.25) * PE_LINIE * 10) / 10.0
+    /** Benzina dupa ce s-au pus [pusi] litri peste [inainte] (null daca nu se stia cat era), fara sa treaca de rezervor. */
+    fun dupaAlimentare(inainte: Double?, pusi: Double): Double? = inainte?.let { Math.round((it + pusi).coerceIn(0.0, REZERVOR) * 10) / 10.0 }
+    /** La plin: cat de mult difera consumul real de cel calculat. [pusi] la plin plus [pusIntre] litri pusi de la plinul trecut, fata de [calc] litri socotiti. */
+    fun factorPlin(pusi: Double, pusIntre: Double, calc: Double, aFostPlin: Boolean): Double? {
+        if (!aFostPlin || calc <= 5) return null
+        val f = (pusi + pusIntre) / calc
+        return if (f in 0.5..2.0) Math.round(f * 1000) / 1000.0 else null
+    }
     /** Km pana se goleste rezervorul, la consumul [l100] (l/100 km). */
     fun autonomie(litri: Double, l100: Double): Double? = if (l100 <= 0) null else litri / l100 * 100
     /**
