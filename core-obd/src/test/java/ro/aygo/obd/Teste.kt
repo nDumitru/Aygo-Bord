@@ -221,6 +221,13 @@ fun main() {
     val g2 = Corelare.cauta(0xE1, leg2)
     verifica("suprapuse: doar turatia pe 0-1", g2.filter { it.poz <= 1 }.map { it.ce }, listOf("RPM"))
     verifica("suprapuse: clapeta octet singur", g2.filter { it.poz >= 2 }.map { it.ce to it.lat }, listOf("THROTTLE" to 1))
+    // perechea: valorile proaspete citite langa o citire Toyota se pastreaza cu ea si se citesc inapoi la fel
+    val per = mapOf("RPM" to 1234.25, "MAP" to 41.0, "THROTTLE" to 12.156862745098039, "AC" to 1.0)
+    verifica("pereche dus-intors", Pereche.din(Pereche.text(per)), mapOf("RPM" to 1234.25, "MAP" to 41.0, "THROTTLE" to 12.157, "AC" to 1.0))
+    verifica("pereche goala", Pereche.din(null), emptyMap<String, Double>())
+    verifica("pereche stricata", Pereche.din("RPM=x;;MAP=40;NUME_NOU=3"), mapOf("MAP" to 40.0))
+    verifica("pereche: insotitorii pe rand", (0..3).map { Pereche.insotitori(it, setOf(0x0B, 0x11, 0x04, 0x0E)).map { p -> p.name } }, listOf(listOf("MAP", "THROTTLE", "LOAD"), listOf("MAP", "THROTTLE", "TIMING"), listOf("MAP", "THROTTLE", "LOAD"), listOf("MAP", "THROTTLE", "TIMING")))
+    verifica("pereche: doar ce are masina", Pereche.insotitori(0, setOf(0x0B)).map { it.name }, listOf("MAP"))
     // A/C: un bit care urmeaza butonul
     val pac = probe.mapIndexed { i, (b, m) -> intArrayOf(b[0], (if (i % 50 < 25) 0x08 else 0) or 0x01) to m }
     verifica("corelare bit A/C", Corelare.cauta(0xE1, pac).firstOrNull { it.ce == "AC" }?.let { it.poz to it.bit }, 1 to 3)

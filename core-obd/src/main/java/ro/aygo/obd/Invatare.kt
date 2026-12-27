@@ -90,3 +90,19 @@ object Corelare {
         return Triple(a, my - a * mx, sxy / Math.sqrt(sxx * syy))
     }
 }
+
+/**
+ * Valorile standard citite chiar langa o citire Toyota (in aceeasi sutime de secunda, nu din proba cea mai apropiata),
+ * pastrate cu ea: presiunea sau clapeta se schimba mult intr-o secunda si altfel potrivirea iese slaba.
+ */
+object Pereche {
+    /** Mereu presiunea si clapeta; pe rand sarcina sau avansul, ca citirea sa nu tina linia prea mult. */
+    fun insotitori(rand: Int, acc: Set<Int>): List<Pid> =
+        (listOf(Pid.MAP, Pid.THROTTLE) + (if (rand % 2 == 0) Pid.LOAD else Pid.TIMING)).filter { it.cod in acc }
+    fun text(m: Map<String, Double>): String = m.entries.joinToString(";") { (k, v) -> k + "=" + String.format(java.util.Locale.ROOT, "%.3f", v).trimEnd('0').trimEnd('.') }
+    fun din(s: String?): Map<String, Double> {
+        if (s.isNullOrBlank()) return emptyMap()
+        val nume = Pid.values().map { it.name }.toSet() + "AC"
+        return s.split(';').mapNotNull { p -> val k = p.substringBefore('=', ""); p.substringAfter('=', "").toDoubleOrNull()?.takeIf { k in nume }?.let { k to it } }.toMap()
+    }
+}

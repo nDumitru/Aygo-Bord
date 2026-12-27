@@ -30,13 +30,14 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
     }
     /** Citirile Toyota (21xx) observate in mers, ca aplicatia sa afle singura ce inseamna octetii lor. */
     private fun toyota(d: SQLiteDatabase) {
-        d.execSQL("CREATE TABLE IF NOT EXISTS toyota_obs(t INTEGER NOT NULL, id INTEGER NOT NULL, hex TEXT NOT NULL)")
+        d.execSQL("CREATE TABLE IF NOT EXISTS toyota_obs(t INTEGER NOT NULL, id INTEGER NOT NULL, hex TEXT NOT NULL, std TEXT)")
         d.execSQL("CREATE INDEX IF NOT EXISTS t1 ON toyota_obs(id, t)")
     }
     /** 1 -> 2: clima (A/C) spusa de sofer si consumul estimat, la fiecare citire. Datele vechi raman, cu campurile goale. */
     override fun onUpgrade(d: SQLiteDatabase, a: Int, b: Int) {
         if (a < 2) { d.execSQL("ALTER TABLE samples ADD COLUMN ac INTEGER"); d.execSQL("ALTER TABLE samples ADD COLUMN lph REAL") }
         if (a < 3) toyota(d)
+        if (a == 3) d.execSQL("ALTER TABLE toyota_obs ADD COLUMN std TEXT")
     }
 
     // drumuri
@@ -60,7 +61,8 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
         writableDatabase.execSQL("DELETE FROM toyota_obs WHERE rowid NOT IN (SELECT rowid FROM toyota_obs ORDER BY t DESC LIMIT 60000)")
     }
     fun stergeToyota() { writableDatabase.delete("toyota_obs", null, null) }
-    fun scrieToyota(t: Long, id: Int, date: IntArray) { writableDatabase.insert("toyota_obs", null, ContentValues().apply { put("t", t); put("id", id); put("hex", date.joinToString("") { "%02X".format(it) }) }) }
+    /** [std]: valorile standard citite chiar langa ea (Pereche.text), daca sunt. */
+    fun scrieToyota(t: Long, id: Int, date: IntArray, std: String? = null) { writableDatabase.insert("toyota_obs", null, ContentValues().apply { put("t", t); put("id", id); put("hex", date.joinToString("") { "%02X".format(it) }); std?.let { put("std", it) } }) }
     /** Cate valori diferite a dat fiecare citire Toyota (1 = sta pe loc: o lista sau o constanta). */
     fun feluriToyota(): Map<Int, Int> = readableDatabase.rawQuery("SELECT id, count(DISTINCT hex) FROM toyota_obs GROUP BY id", null).use { q -> val m = HashMap<Int, Int>(); while (q.moveToNext()) m[q.getInt(0)] = q.getInt(1); m }
     fun numarToyota(): Map<Int, Int> = readableDatabase.rawQuery("SELECT id, count(*) FROM toyota_obs GROUP BY id", null).use { q -> val m = HashMap<Int, Int>(); while (q.moveToNext()) m[q.getInt(0)] = q.getInt(1); m }
@@ -69,8 +71,11 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
      * daca e la cel mult 1,5 s. Cele mai noi [max].
      */
     fun probeToyota(id: Int, max: Int = 3000): List<Pair<IntArray, Map<String, Double>>> {
-        val obs = readableDatabase.rawQuery("SELECT t, hex FROM toyota_obs WHERE id=$id ORDER BY t DESC LIMIT $max", null).use { q -> val l = ArrayList<Pair<Long, IntArray>>(); while (q.moveToNext()) l.add(q.getLong(0) to q.getString(1).chunked(2).map { it.toInt(16) }.toIntArray()); l }.reversed()
-        if (obs.isEmpty()) return emptyList()
+        val tot = readableDatabase.rawQuery("SELECT t, hex, std FROM toyota_obs WHERE id=$id ORDER BY t DESC LIMIT $max", null).use { q -> val l = ArrayList<Triple<Long, IntArray, String?>>(); while (q.moveToNext()) l.add(Triple(q.getLong(0), q.getString(1).chunked(2).map { it.toInt(16) }.toIntArray(), if (q.isNull(2)) null else q.getString(2))); l }.reversed()
+        // cele noi au valorile citite langa ele; cele vechi se potrivesc cu proba cea mai apropiata
+        val cuStd = tot.filter { it.third != null }.map { it.second to ro.aygo.obd.Pereche.din(it.third) }.filter { it.second.isNotEmpty() }
+        val obs = tot.filter { it.third == null }.map { it.first to it.second }
+        if (obs.isEmpty()) return cuStd
         val pid = Pid.values()
         val s = readableDatabase.rawQuery("SELECT t, ac, ${pid.joinToString { it.name }} FROM samples WHERE t BETWEEN ${obs.first().first - 2000} AND ${obs.last().first + 2000} ORDER BY t", null).use { q ->
             val l = ArrayList<Pair<Long, Map<String, Double>>>()
@@ -82,7 +87,7 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
             while (j + 1 < s.size && kotlin.math.abs(s[j + 1].first - t) <= kotlin.math.abs(s[j].first - t)) j++
             if (s.isNotEmpty() && kotlin.math.abs(s[j].first - t) <= 1500) r.add(b to s[j].second)
         }
-        return r
+        return r + cuStd
     }
     fun stergeDrum(id: Long) { writableDatabase.delete("trips", "id=$id", null) }
     fun stergeInainte(t: Long): Int = writableDatabase.delete("trips", "start<$t", null)
@@ -148,8 +153,8 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
 
     companion object {
         private const val NUME = "aygo.db"
-        /** 2: coloanele ac si lph in samples; 3: tabela toyota_obs. O copie veche se restaureaza si se aduce la zi la deschidere. */
-        const val VERSIUNE = 3
+        /** 2: coloanele ac si lph in samples; 3: tabela toyota_obs; 4: coloana std in toyota_obs. O copie veche se restaureaza si se aduce la zi la deschidere. */
+        const val VERSIUNE = 4
         @Volatile private var una: Baza? = null
         fun ia(c: Context): Baza = una ?: synchronized(this) { una ?: Baza(c.applicationContext).also { una = it } }
         /** Inlocuieste baza cu o copie, dupa ce verifica ea insasi ca e buna. Cea de acum e salvata intai. */

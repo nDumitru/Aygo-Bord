@@ -153,12 +153,23 @@ class ObdService : Service() {
                 if (x != null) { Live.stare = x; if (y != null && (x.erori != y.erori || x.mil != y.mil)) scaneaza(e) }
             }
             drum.proba()
-            if (obsToyota.isNotEmpty() && ciclu % 3 == 2 && (r[Pid.RPM] ?: 0.0) > 0) {
+            if (obsToyota.isNotEmpty() && ciclu % 2 == 1 && (r[Pid.RPM] ?: 0.0) > 0) {
                 val de = obsToyota.filter { (numar[it] ?: 0) < OBSERVARI && !((numar[it] ?: 0) >= PE_LOC && (feluri[it] ?: 0) <= 1) }
                 // o data din cele care se schimba (acolo e ce merita decodat), o data pe rand din toate cele dorite
                 val vari = de.filter { (feluri[it] ?: 0) >= 2 }; val k = io++
                 if (de.isNotEmpty()) { val id = if (k % 2 == 0 && vari.isNotEmpty()) vari[k / 2 % vari.size] else de[k / 2 % de.size]; e.blocToyota(id)?.let { b ->
-                    baza.scrieToyota(System.currentTimeMillis(), id, b); numar[id] = (numar[id] ?: 0) + 1
+                    // langa ea: turatia si viteza de chiar dinainte, presiunea, clapeta si sarcina sau avansul de chiar dupa;
+                    // apa, aerul si corectia lunga se schimba incet, merg si din ultimele 10 s
+                    val tb = SystemClock.elapsedRealtime()
+                    val dupa = e.citeste(Pereche.insotitori(k, acc).filter { it.name !in stinse })
+                    val t2 = SystemClock.elapsedRealtime()
+                    for ((p, v) in dupa) Live.valori[p] = Live.V(v, t2)
+                    val std = HashMap<String, Double>()
+                    for ((p, v) in Live.valori) if (p.ritm == 3 && tb - v.t <= 10000) std[p.name] = v.v
+                    for ((p, v) in r) std[p.name] = v
+                    for ((p, v) in dupa) std[p.name] = v
+                    std["AC"] = if (st.ac) 1.0 else 0.0
+                    baza.scrieToyota(System.currentTimeMillis(), id, b, Pereche.text(std)); numar[id] = (numar[id] ?: 0) + 1
                     val h = b.joinToString("") { "%02X".format(it) }
                     if (feluri[id] == null) feluri[id] = 1
                     if (prima.getOrPut(id) { h } != h && (feluri[id] ?: 0) < 2) feluri[id] = 2
