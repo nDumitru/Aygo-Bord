@@ -131,15 +131,32 @@ class Baza private constructor(private val c: Context) : SQLiteOpenHelper(c, NUM
     // fisiere
     private fun dosar(n: String) = File(c.getExternalFilesDir(null), n).apply { mkdirs() }
     private fun stampila(t: Long) = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date(t))
-    fun exporta(drum: Drum): File {
-        val f = File(dosar("export"), "drum_" + stampila(drum.inceput) + ".csv"); val z = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+    fun exporta(drum: Drum): File = File(dosar("export"), "drum_" + stampila(drum.inceput) + ".csv").also { scrieCsv(drum, it) }
+
+    /**
+     * Copia pentru aplicatia de pe laptop (Aygo OBD pentru Windows, care o ia prin cablu, doar citind): fiecare drum in
+     * sincron/drum_<id>.csv, citirile Toyota in toyota.tsv, erorile vazute in erori.tsv. Fiecare fisier se scrie intai
+     * .tmp si apoi se redenumeste, ca laptopul sa nu ia niciodata unul pe jumatate. Drumurile sterse dispar si de aici.
+     */
+    @Synchronized fun sincron() {
+        val d = dosar("sincron")
+        fun scrie(nume: String, f: (File) -> Unit) { val t = File(d, "$nume.tmp"); f(t); val x = File(d, nume); if (!t.renameTo(x)) { x.delete(); t.renameTo(x) } }
+        val dr = drumuri().filter { it.sfarsit > it.inceput }
+        val pastrate = dr.map { "drum_${it.id}.csv" }.toSet()
+        d.listFiles()?.forEach { if (it.name.startsWith("drum_") && it.name !in pastrate || it.name.endsWith(".tmp")) it.delete() }
+        for (x in dr) { val f = File(d, "drum_${x.id}.csv"); if (!f.exists() || f.lastModified() < x.sfarsit) scrie(f.name) { scrieCsv(x, it) } }
+        scrie("toyota.tsv") { f -> f.bufferedWriter().use { w -> readableDatabase.rawQuery("SELECT t, id, hex, std FROM toyota_obs ORDER BY t", null).use { q -> while (q.moveToNext()) w.write("${q.getLong(0)}\t${q.getInt(1)}\t${q.getString(2)}\t${if (q.isNull(3)) "" else q.getString(3)}\n") } } }
+        scrie("erori.tsv") { f -> f.bufferedWriter().use { w -> for (e in erori()) w.write("${e.cod}\t${e.fel}\t${e.prima}\t${e.ultima}\t${e.ori}\t${e.stearsa}\t${e.cadru.replace('\t', ' ').replace('\n', ' ')}\n") } }
+    }
+
+    private fun scrieCsv(drum: Drum, f: File) {
+        val z = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
         readableDatabase.rawQuery("SELECT t, volt, ${Pid.values().joinToString { it.name }}, ac, lph FROM samples WHERE trip=${drum.id} ORDER BY t", null).use { q ->
             f.bufferedWriter().use { w ->
                 w.write("time,VOLTAGE [V]," + Pid.values().joinToString(",") { "${it.name} [${it.unitate}]" } + ",AC [1=pornit],FUEL_EST [L/h]\n")
                 while (q.moveToNext()) w.write(z.format(Date(q.getLong(0))) + "," + (1 until q.columnCount).joinToString(",") { i -> q.d(i)?.let { String.format(Locale.ROOT, "%.3f", it).trimEnd('0').trimEnd('.') } ?: "" } + "\n")
             }
         }
-        return f
     }
     fun salveaza(): File {
         readableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }

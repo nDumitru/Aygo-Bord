@@ -28,6 +28,7 @@ class ObdService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
     override fun onCreate() {
         st = Setari(this); baza = Baza.ia(this); acum = this
+        sincron()
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("obd", "OBD", NotificationManager.IMPORTANCE_LOW))
         startForeground(2, Notification.Builder(this, "obd").setSmallIcon(R.drawable.ic_motor).setContentTitle("Aygo OBD").setOngoing(true).setShowWhen(false)
@@ -330,9 +331,12 @@ class ObdService : Service() {
             if (id == 0L) return
             try { scrie(System.currentTimeMillis()) } catch (e: Exception) { jurnal("drum: $e") }
             jurnal("drum incheiat: ${Format.nr(Live.km, 1)} km"); id = 0; Live.inceput = 0
+            sincron()
         }
     }
     private val drum = Calator()
+    /** Copia pentru laptop (Aygo OBD pentru Windows o ia singura prin cablu), in fundal: nu tine citirea pe loc. */
+    private fun sincron() = Thread { try { baza.sincron() } catch (e: Exception) { jurnal("sincron: $e") } }.apply { priority = Thread.MIN_PRIORITY }.start()
     private val cereri = LinkedBlockingQueue<(Elm) -> Unit>()
 
     companion object {

@@ -20,6 +20,7 @@ Două servicii separate: `ObdService` și `RadioService`. Dacă unul cade, celă
 - 18 citiri standard; nu răspunde la 0A (erori permanente) și 0902 (VIN). Calibrare 10H02201, CVN 44647E92.
 - Citiri Toyota (mod 21): 2100–217F repetă modul 01; în plus B0, C0, D1, D3, E0, E1, E4, E5, E8, E9, EB, EF. Le decodează aplicația singură, în mers (`Invatare.kt`, `Corelare`).
 - ABS, airbag, bord și celelalte module nu răspund prin ELM327 pe priza OBD.
+- Pentru laptop (Aygo OBD pentru Windows 1.3+): după fiecare drum aplicația scrie în `files/sincron/` drumurile (`drum_<id>.csv`), citirile Toyota (`toyota.tsv`) și erorile (`erori.tsv`); laptopul le ia singur prin cablu (adb), doar citind.
 - Benzina și kilometrajul nu vin prin OBD: le ține `Registru.kt`. Rezervor 35 L, în bord 6 linii; km rămași din consumul mediu al drumurilor. Plinul și alimentarea parțială („Am pus litri”, de pe bon) se scriu din Registru.
 
 ## Funcții de diagnoză
