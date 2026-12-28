@@ -18,6 +18,14 @@ private object Format2 { fun r2(x: Double?) = x?.let { Math.round(it * 100) / 10
 
 fun main() {
     val bine = mapOf("ATZ" to "ATZ\r\r\rELM327 v1.5", "ATE0" to "ATE0\rOK", "ATL0" to "OK", "ATS0" to "OK", "ATH0" to "OK", "ATSP0" to "OK", "ATRV" to "14.1V", "ATDP" to "AUTO, ISO 14230-4 (KWP FAST)")
+    // versiunile din etichetele GitHub (0.7.1): tableta si Windows pot fi in acelasi release
+    verifica("ver simpla", Versiuni.numere("v0.7.0"), listOf(0, 7, 0))
+    verifica("ver dubla", Versiuni.numere("v0.7.0_v1.3.0"), listOf(0, 7, 0))
+    verifica("ver text", Versiuni.numere("Aygo"), listOf(0))
+    verifica("ver aceeasi", Versiuni.maiNoua("v0.7.0_v1.3.0", "0.7.0"), false)
+    verifica("ver noua", Versiuni.maiNoua("v0.7.1_v1.3.0", "0.7.0"), true)
+    verifica("ver 10>9", Versiuni.maiNoua("0.10", "0.9"), true)
+    verifica("ver veche", Versiuni.maiNoua("v0.6.9", "0.7.0"), false)
     // valori simple
     verifica("rpm", Raspuns.valori("410C2648", listOf(Pid.RPM)), mapOf(Pid.RPM to 2450.0))
     verifica("apa", Raspuns.valori("SEARCHING...\r4105 80", listOf(Pid.COOLANT))[Pid.COOLANT], 88.0)

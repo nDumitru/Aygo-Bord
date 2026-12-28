@@ -42,12 +42,7 @@ object ActualizareAplicatie {
 
     fun versiuneaMea(c: Context): String = c.packageManager.getPackageInfo(c.packageName, 0).versionName
 
-    /** "0.10" > "0.9": comparare pe numere, nu pe text. */
-    fun maiNoua(a: String, b: String): Boolean {
-        val x = a.trimStart('v', 'V').split('.').map { it.toIntOrNull() ?: 0 }; val y = b.trimStart('v', 'V').split('.').map { it.toIntOrNull() ?: 0 }
-        for (i in 0 until maxOf(x.size, y.size)) { val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }; if (d != 0) return d > 0 }
-        return false
-    }
+    fun maiNoua(a: String, b: String): Boolean = ro.aygo.obd.Versiuni.maiNoua(a, b)
 
     fun peWifi(c: Context): Boolean = (c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).activeNetworkInfo?.let { it.isConnected && it.type == ConnectivityManager.TYPE_WIFI } ?: false
 
@@ -67,7 +62,7 @@ object ActualizareAplicatie {
             val a = j.getJSONArray("assets")
             for (i in 0 until a.length()) {
                 val x = a.getJSONObject(i)
-                if (x.getString("name").endsWith(".apk")) return Versiune(j.getString("tag_name").trimStart('v', 'V'), j.optString("body", ""), x.getString("browser_download_url"), x.optLong("size", 0),
+                if (x.getString("name").endsWith(".apk")) return Versiune(ro.aygo.obd.Versiuni.nume(j.getString("tag_name")), j.optString("body", ""), x.getString("browser_download_url"), x.optLong("size", 0),
                     x.optString("digest", "").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase())
             }
             return null
