@@ -56,6 +56,12 @@ P0220|Al doilea senzor clapetă, circuit|Throttle sensor B circuit
 P0222|Al doilea senzor clapetă, semnal slab|Throttle sensor B circuit low
 P0223|Al doilea senzor clapetă, semnal mare|Throttle sensor B circuit high
 P0230|Pompă de benzină, circuit|Fuel pump primary circuit
+P0261|Injector cilindrul 1, semnal slab|Cylinder 1 injector circuit low
+P0262|Injector cilindrul 1, semnal mare|Cylinder 1 injector circuit high
+P0264|Injector cilindrul 2, semnal slab|Cylinder 2 injector circuit low
+P0265|Injector cilindrul 2, semnal mare|Cylinder 2 injector circuit high
+P0267|Injector cilindrul 3, semnal slab|Cylinder 3 injector circuit low
+P0268|Injector cilindrul 3, semnal mare|Cylinder 3 injector circuit high
 P0300|Rateuri la mai mulți cilindri|Random/multiple cylinder misfire
 P0301|Rateuri la cilindrul 1|Cylinder 1 misfire
 P0302|Rateuri la cilindrul 2|Cylinder 2 misfire
@@ -76,6 +82,8 @@ P0440|Sistem vapori benzină|EVAP system
 P0441|Sistem vapori benzină, debit greșit|EVAP incorrect purge flow
 P0443|Supapă vapori benzină, circuit|EVAP purge valve circuit
 P0442|Sistem vapori benzină, scăpare mică|EVAP small leak
+P0444|Supapă vapori benzină, circuit întrerupt|EVAP purge valve circuit open
+P0445|Supapă vapori benzină, scurtcircuit|EVAP purge valve circuit shorted
 P0446|Sistem vapori benzină, aerisire|EVAP vent control
 P0455|Sistem vapori benzină, scăpare mare|EVAP large leak
 P0456|Sistem vapori benzină, scăpare foarte mică|EVAP very small leak
@@ -100,6 +108,7 @@ P0606|Procesor calculator motor|ECU processor fault
 P0607|Performanță calculator motor|ECU performance
 P0617|Releu demaror, semnal mare|Starter relay circuit high
 P0657|Alimentare actuatori, circuit|Actuator supply voltage circuit
+P0700|Cutia de viteze cere aprinderea martorului|Transmission control system (MIL request)
 P0724|Contact frână, semnal blocat|Brake switch B circuit high
 P2102|Motor clapetă electronică, circuit slab|Throttle actuator motor circuit low
 P2103|Motor clapetă electronică, circuit mare|Throttle actuator motor circuit high
@@ -130,14 +139,34 @@ U0155|Comunicare pierdută cu bordul|Lost communication with instrument panel
     val coduri: Set<String> get() = T.keys
     fun descriere(cod: String, ro: Boolean): String {
         T[cod]?.let { return if (ro) it.first else it.second }
-        val fabricant = cod.getOrNull(1) == '1'
-        val c = when (cod.firstOrNull()) {
-            'P' -> "Motor / transmisie" to "Powertrain"
-            'C' -> "Șasiu (ABS, direcție)" to "Chassis"
-            'B' -> "Caroserie" to "Body"
-            else -> "Rețeaua de comunicare" to "Network"
-        }
-        return if (ro) c.first + (if (fabricant) ": cod specific producătorului" else ": cod fără descriere în aplicație")
-        else c.second + (if (fabricant) ": manufacturer-specific code" else ": no description in the app")
+        return (if (ro) "Cod fără descriere în aplicație; grupa: " else "No description in the app; group: ") + grupa(cod, ro)
     }
+
+    /**
+     * Grupa unui cod dupa standardul SAE J2012: litera spune sistemul, a treia cifra subsistemul (la P0/P2/P3).
+     * Codurile Toyota (P1) urmeaza de obicei aceeasi impartire, dar nu e garantat, asa ca se spune.
+     */
+    fun grupa(cod: String, ro: Boolean): String {
+        val c = cod.uppercase()
+        fun t(a: String, b: String) = if (ro) a else b
+        val g = when (c.firstOrNull()) {
+            'C' -> return t("șasiu (ABS, direcție)", "chassis (ABS, steering)")
+            'B' -> return t("caroserie (airbag, închidere, bord)", "body (airbag, locks, instruments)")
+            'U' -> return t("rețeaua dintre calculatoare", "network between computers")
+            'P' -> when (c.getOrNull(2)) {
+                '0', '1', '2' -> t("benzină și aer", "fuel and air")
+                '3' -> t("aprindere sau rateuri", "ignition or misfire")
+                '4' -> t("emisii (catalizator, vapori de benzină)", "emissions (catalyst, fuel vapour)")
+                '5' -> t("viteză, ralanti, intrări", "speed, idle, inputs")
+                '6' -> t("calculatorul și ieșirile lui", "computer and its outputs")
+                '7', '8', '9' -> t("cutia de viteze", "transmission")
+                else -> t("motor", "engine")
+            }
+            else -> return t("necunoscută", "unknown")
+        }
+        return if (c.getOrNull(1) == '1') g + t(" (cod Toyota, grupa e orientativă)", " (Toyota code, the group is a guide only)") else g
+    }
+
+    /** Cautarea codului pe internet, pentru masina asta; din cod raman doar litere si cifre. */
+    fun cautare(cod: String): String = "https://www.google.com/search?q=Toyota+Aygo+2006+1KR-FE+" + cod.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
 }

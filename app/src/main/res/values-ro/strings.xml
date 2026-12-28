@@ -154,4 +154,5 @@
   <string name="t_ralanti_i">Turația medie pe loc, cu motorul cald. La Aygo 1.0 e în jur de 850–900 rpm (puțin mai mult cu A/C). Dacă urcă sau coboară în timp: clapeta murdară sau aer fals.</string>
   <string name="t_stabil_i">Cât tremură turația la ralanti (abaterea, în rpm). Sub 40 e liniștit; peste 60 motorul „șchiopătează”: bujii, bobine, clapetă murdară sau suporți de motor.</string>
   <string name="t_incalzire_i">Minute de la pornirea cu motorul rece (sub 50 °C) până la 80 °C. Iarna durează mai mult. Peste 15 minute, mereu, înseamnă de obicei un termostat rămas deschis: consum mai mare și încălzire slabă în habitaclu.</string>
+  <string name="cauta_net">Caută pe internet</string><string name="cauta_fara">Nu am găsit un browser pe tabletă</string>
 </resources>

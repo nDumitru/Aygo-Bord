@@ -155,4 +155,5 @@
   <string name="t_ralanti_i">Average engine speed standing still, warm. On the Aygo 1.0 it is around 850–900 rpm (a little more with A/C). If it creeps up or down over time: a dirty throttle or an air leak.</string>
   <string name="t_stabil_i">How much the idle speed wobbles (deviation, in rpm). Under 40 is calm; over 60 the engine is limping: plugs, coils, a dirty throttle or engine mounts.</string>
   <string name="t_incalzire_i">Minutes from a cold start (below 50 °C) to 80 °C. Winter takes longer. Always over 15 minutes usually means a thermostat stuck open: higher fuel use and a weak cabin heater.</string>
+  <string name="cauta_net">Search online</string><string name="cauta_fara">No web browser found on the tablet</string>
 </resources>

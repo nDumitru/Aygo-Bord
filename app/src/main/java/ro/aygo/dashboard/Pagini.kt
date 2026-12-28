@@ -135,7 +135,13 @@ class PaginaDiagnoza(c: Context, private val st: Setari) : Pagina(c) {
             orientation = VERTICAL; background = fundal(context, (cul and 0xFFFFFF) or 0x28000000, cul); setPadding(context.ui(14), context.ui(8), context.ui(14), context.ui(10))
             addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(context.text(t, 28, cul, true)); addView(context.text(fel, 15, cul).apply { gravity = Gravity.END }, LayoutParams(0, -2, 1f))
                 addView(context.text("i", 19, Cul.ALB, true).apply { gravity = Gravity.CENTER; background = fundal(context, 0xFF1C2432.toInt(), Cul.ALB, 18) }, LayoutParams(context.ui(36), context.ui(36)).apply { leftMargin = context.ui(12) }) })
-            setOnClickListener { arataText("$t · $d", explica(context, t, st.limba == "ro") + (if (extra.isEmpty()) "" else "\n\n" + extra)) }
+            setOnClickListener {
+                android.app.AlertDialog.Builder(context).setTitle("$t · $d").setMessage(explica(context, t, st.limba == "ro") + (if (extra.isEmpty()) "" else "\n\n" + extra))
+                    .setPositiveButton(R.string.da, null).setNeutralButton(R.string.cauta_net) { _, _ ->
+                        try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(Dtc.cautare(t))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        catch (x: Exception) { spune(s(R.string.cauta_fara)) }
+                    }.show()
+            }
             addView(context.text(d, 19, gros = true)); if (extra.isNotEmpty()) addView(context.text(extra, 15, Cul.STINS))
         }, LayoutParams(-1, -2).apply { bottomMargin = context.ui(8) })
     }
