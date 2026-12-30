@@ -55,6 +55,9 @@ object Live {
     @Volatile var inceput = 0L
     class V(val v: Double, val t: Long)
     val valori = ConcurrentHashMap<Pid, V>()
+    /** Semnalele Toyota citite in mers (ToyotaSemnale: T_CLAPETA, T_TAIERE, T_E4). */
+    val toyota = ConcurrentHashMap<String, V>()
+    fun toyota(n: String, vechime: Long = 20000): Double? = toyota[n]?.takeIf { SystemClock.elapsedRealtime() - it.t < vechime }?.v
     val extreme = ConcurrentHashMap<Pid, Pair<Double, Double>>()
     /** Ultimele 3 minute, pentru graficul live. */
     val coada = ArrayDeque<Baza.Proba>()

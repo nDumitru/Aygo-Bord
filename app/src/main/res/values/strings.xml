@@ -8,7 +8,7 @@
   <string name="rezerva">buffer %1$d s · this month %2$d MB</string><string name="radio_oprit">Radio off, zero data</string>
   <string name="al_cald">ENGINE TOO HOT: %1$d °C</string><string name="al_volt">ABNORMAL VOLTAGE: %1$s V with engine running</string>
   <string name="fara_date">No data yet</string><string name="citiri">%1$s reads/s</string><string name="reset_extreme">Reset min / max</string>
-  <string name="motor_ajutor">Tap a parameter to plot it. Hold it to stop or start reading it. N/A = the car does not have it.</string>
+  <string name="motor_ajutor">Tap a parameter to plot it. Hold it to stop or start reading it. N/A = the car does not have it. The Toyota rows are read straight from the engine computer: throttle closed and fuel cut (engine braking, no fuel) are certain; load E4 is probable.</string>
   <string name="istoric_erori">Fault history</string><string name="erori_acum">Current faults</string><string name="scaneaza">SCAN ECU</string><string name="scanez">SCANNING…</string><string name="sterge_dtc">CLEAR FAULTS</string>
   <string name="doar_citire">READ-ONLY</string><string name="teste">Readiness:</string><string name="diag_titlu">ECU DIAGNOSTICS</string><string name="nescanat">The car\'s computer has not been scanned yet.</string><string name="coduri">ECU DIAGNOSTICS · %1$d codes</string><string name="cadru">Freeze frame:</string>
   <string name="fara_erori">✓ No faults</string><string name="mod_lipsa">The car did not answer for: %1$s (N/A)</string>
@@ -156,4 +156,10 @@
   <string name="t_stabil_i">How much the idle speed wobbles (deviation, in rpm). Under 40 is calm; over 60 the engine is limping: plugs, coils, a dirty throttle or engine mounts.</string>
   <string name="t_incalzire_i">Minutes from a cold start (below 50 °C) to 80 °C. Winter takes longer. Always over 15 minutes usually means a thermostat stuck open: higher fuel use and a weak cabin heater.</string>
   <string name="cauta_net">Search online</string><string name="cauta_fara">No web browser found on the tablet</string>
+  <string name="t_clapeta">Throttle closed</string>
+  <string name="t_taiere">Fuel cut</string>
+  <string name="t_e4">Load E4</string>
+  <string name="t_da">YES</string><string name="t_nu">NO</string>
+  <string name="t_sigur">Toyota</string>
+  <string name="t_e4_kpa">≈ %1$s kPa · probable</string>
 </resources>

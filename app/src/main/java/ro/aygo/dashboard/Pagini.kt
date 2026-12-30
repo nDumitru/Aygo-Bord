@@ -49,8 +49,10 @@ class PaginaMotor(c: Context, private val st: Setari) : Pagina(c) {
                 gravity = Gravity.CENTER_VERTICAL; minimumHeight = context.ui(50); setPadding(context.ui(6), 0, context.ui(6), 0)
                 addView(context.text("", 17), LayoutParams(0, -2, 1.5f)); addView(context.text("", 22, gros = true).apply { gravity = Gravity.END }, LayoutParams(0, -2, 1f)); addView(context.text("", 14, Cul.STINS).apply { gravity = Gravity.END }, LayoutParams(0, -2, 1f))
             }
-            val n = pids[i]; val q = if (n == "volt") null else Pid.valueOf(n)
+            val n = pids[i]
             val (a, b, e) = (0..2).map { r.getChildAt(it) as TextView }
+            if (n.startsWith("T_")) { toyota(n, a, b, e); return r }
+            val q = if (n == "volt") null else Pid.valueOf(n)
             val na = q != null && Live.neacceptat(q); val stins = n in st.stinse
             a.text = context.numePid(n); a.setTextColor(if (n in alese) Grafic.CULORI[alese.indexOf(n) % 4] else if (na || stins) Cul.STINS else Cul.TEXT)
             val x = if (q == null) Live.volt else Live.v(q, 20000)
@@ -60,13 +62,21 @@ class PaginaMotor(c: Context, private val st: Setari) : Pagina(c) {
             return r
         }
     }
+    /** Un semnal Toyota (ToyotaSemnale): da/nu pentru biti, valoarea si presiunea aproximativa pentru E4. */
+    private fun toyota(n: String, a: TextView, b: TextView, e: TextView) {
+        a.text = s(when (n) { "T_CLAPETA" -> R.string.t_clapeta; "T_TAIERE" -> R.string.t_taiere; else -> R.string.t_e4 }); a.setTextColor(Cul.TEXT)
+        val x = Live.toyota(n)
+        b.text = when { x == null -> "—"; n == "T_E4" -> Format.nr(x, 0); x >= 0.5 -> s(R.string.t_da); else -> s(R.string.t_nu) }
+        b.setTextColor(if (x == null) Cul.STINS else if (n == "T_TAIERE" && x >= 0.5) Cul.VERDE else Cul.TEXT)
+        e.text = if (n == "T_E4" && x != null) s(R.string.t_e4_kpa, Format.nr(ToyotaSemnale.kpa(x), 0)) else s(R.string.t_sigur)
+    }
     init {
         val a = coloana(1.15f); a.addView(antet)
         a.addView(lista(ad).apply {
-            setOnItemClickListener { _, _, i, _ -> val n = pids[i]; if (!alese.remove(n)) { if (alese.size == 4) alese.remove(alese.first()); alese.add(n) }; tic() }
+            setOnItemClickListener { _, _, i, _ -> val n = pids[i]; if (n.startsWith("T_")) return@setOnItemClickListener; if (!alese.remove(n)) { if (alese.size == 4) alese.remove(alese.first()); alese.add(n) }; tic() }
             setOnItemLongClickListener { _, _, i, _ ->
                 val n = pids[i]
-                if (n != "volt" && Pid.valueOf(n).ritm > 1) { st.stinse = if (n in st.stinse) st.stinse - n else st.stinse + n; tic() }; true
+                if (n != "volt" && !n.startsWith("T_") && Pid.valueOf(n).ritm > 1) { st.stinse = if (n in st.stinse) st.stinse - n else st.stinse + n; tic() }; true
             }
         }, LayoutParams(-1, 0, 1f))
         val b = coloana(1f); b.addView(graf, LayoutParams(-1, 0, 1f))
@@ -77,7 +87,7 @@ class PaginaMotor(c: Context, private val st: Setari) : Pagina(c) {
     private var n = 0
     override fun tic() {
         if (n++ % 2 != 0) return
-        pids = listOf("volt") + Pid.values().sortedBy { if (Live.neacceptat(it)) 1 else 0 }.map { it.name }
+        pids = listOf("volt") + ToyotaSemnale.TOATE.map { it.nume }.filter { Live.toyota.containsKey(it) } + Pid.values().sortedBy { if (Live.neacceptat(it)) 1 else 0 }.map { it.name }
         antet.text = if (Live.faza == Faza.ACTIV) "${Live.elm} · ${Live.protocol} · ${s(R.string.citiri, Format.nr(Live.ritm, 1))}" else mesajFaza(context)
         ad.notifyDataSetChanged()
         val l = synchronized(Live.coada) { Live.coada.toList() }

@@ -101,7 +101,7 @@ class ObdService : Service() {
                 jurnal("MASINA OK: ${e.protocol}; PID-uri: " + s.joinToString(" ") { "%02X".format(it) })
                 try { citeste(e, s) } catch (x: EcuTace) { jurnal("motorul nu mai raspunde: ${x.message}") }
                 tacut = SystemClock.elapsedRealtime()
-                Live.valori.clear(); Live.stare = null; Live.motor = null
+                Live.valori.clear(); Live.toyota.clear(); Live.stare = null; Live.motor = null
             }
             faza(Faza.FARA_CONTACT)
             // protectia bateriei: cu contactul luat nu tinem adaptorul treaz degeaba
@@ -126,6 +126,8 @@ class ObdService : Service() {
         val obsToyota = st.profil?.toyota?.keys?.toList().orEmpty(); val numar = HashMap(if (obsToyota.isEmpty()) emptyMap() else baza.numarToyota()); var io = 0
         // cele care stau pe loc (liste, constante) nu mai merita timpul de pe linie: dupa PE_LOC probe identice se lasa
         val feluri = HashMap(if (obsToyota.isEmpty()) emptyMap() else baza.feluriToyota()); val prima = HashMap<Int, String>()
+        // semnalele Toyota aratate pe pagina Motor: E8 la fiecare al doilea ciclu, E4 o data din patru citiri ale lor
+        val afis = ToyotaSemnale.deCitit(obsToyota.toSet())
         while (viu) {
             cereri.poll()?.let { it(e) }
             val stinse = st.stinse
@@ -154,6 +156,10 @@ class ObdService : Service() {
                 if (x != null) { Live.stare = x; if (y != null && (x.erori != y.erori || x.mil != y.mil)) scaneaza(e) }
             }
             drum.proba()
+            if (afis.isNotEmpty() && ciclu % 2 == 1 && (r[Pid.RPM] ?: 0.0) > 0) {
+                val id = if (afis.size > 1 && ciclu % 8 == 3) afis[1] else afis[0]
+                e.blocToyota(id)?.let { b -> val tt = SystemClock.elapsedRealtime(); for ((k, v) in ToyotaSemnale.citeste(id, b)) Live.toyota[k] = Live.V(v, tt) }
+            }
             if (obsToyota.isNotEmpty() && ciclu % 2 == 1 && (r[Pid.RPM] ?: 0.0) > 0) {
                 val de = obsToyota.filter { (numar[it] ?: 0) < OBSERVARI && !((numar[it] ?: 0) >= PE_LOC && (feluri[it] ?: 0) <= 1) }
                 // o data din cele care se schimba (acolo e ce merita decodat), o data pe rand din toate cele dorite

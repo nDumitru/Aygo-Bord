@@ -18,6 +18,15 @@ private object Format2 { fun r2(x: Double?) = x?.let { Math.round(it * 100) / 10
 
 fun main() {
     val bine = mapOf("ATZ" to "ATZ\r\r\rELM327 v1.5", "ATE0" to "ATE0\rOK", "ATL0" to "OK", "ATS0" to "OK", "ATH0" to "OK", "ATSP0" to "OK", "ATRV" to "14.1V", "ATDP" to "AUTO, ISO 14230-4 (KWP FAST)")
+    // semnalele Toyota aflate din drumuri (0.7.2): E8 = clapeta inchisa si injectie taiata, E4 = sarcina (probabil)
+    verifica("e8 frana motor", ToyotaSemnale.citeste(0xE8, intArrayOf(0x48, 0x02, 0x01)), mapOf("T_CLAPETA" to 1.0, "T_TAIERE" to 1.0))
+    verifica("e8 accelerat", ToyotaSemnale.citeste(0xE8, intArrayOf(0x08, 0x00, 0x01)), mapOf("T_CLAPETA" to 0.0, "T_TAIERE" to 0.0))
+    verifica("e8 scurt", ToyotaSemnale.citeste(0xE8, intArrayOf(0x48)), mapOf("T_CLAPETA" to 1.0))
+    verifica("e4", ToyotaSemnale.citeste(0xE4, intArrayOf(23)), mapOf("T_E4" to 23.0))
+    verifica("e4 kPa", Math.round(ToyotaSemnale.kpa(23.0)), 38L)
+    verifica("alt id", ToyotaSemnale.citeste(0xE5, intArrayOf(23)), emptyMap<String, Double>())
+    verifica("de citit", ToyotaSemnale.deCitit(setOf(0xE4, 0xE5, 0xE8)), listOf(0xE8, 0xE4))
+    verifica("de citit fara", ToyotaSemnale.deCitit(setOf(0xE5)), emptyList<Int>())
     // versiunile din etichetele GitHub (0.7.1): tableta si Windows pot fi in acelasi release
     verifica("ver simpla", Versiuni.numere("v0.7.0"), listOf(0, 7, 0))
     verifica("ver dubla", Versiuni.numere("v0.7.0_v1.3.0"), listOf(0, 7, 0))

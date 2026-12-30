@@ -7,7 +7,7 @@
   <string name="rezerva">rezervă %1$d s · luna asta %2$d MB</string><string name="radio_oprit">Radio oprit, zero date</string>
   <string name="al_cald">MOTOR PREA CALD: %1$d °C</string><string name="al_volt">TENSIUNE ANORMALĂ: %1$s V cu motorul pornit</string>
   <string name="fara_date">Încă nu sunt date</string><string name="citiri">%1$s citiri/s</string><string name="reset_extreme">Resetează minim / maxim</string>
-  <string name="motor_ajutor">Atinge un parametru ca să-l pui pe grafic. Ține apăsat ca să oprești sau să pornești citirea lui. N/A = mașina nu îl are.</string>
+  <string name="motor_ajutor">Atinge un parametru ca să-l pui pe grafic. Ține apăsat ca să oprești sau să pornești citirea lui. N/A = mașina nu îl are. Rândurile Toyota se citesc direct din calculator: clapetă închisă și injecție tăiată (frâna de motor, fără benzină) sunt sigure; sarcina E4 e probabilă.</string>
   <string name="istoric_erori">Istoric erori</string><string name="erori_acum">Erori acum</string><string name="scaneaza">SCANEAZĂ ECU</string><string name="scanez">SCANEZ…</string><string name="sterge_dtc">ȘTERGE ERORILE</string>
   <string name="doar_citire">DOAR CITIRE</string><string name="teste">Teste interne:</string><string name="diag_titlu">DIAGNOZĂ ECU</string><string name="nescanat">Calculatorul mașinii nu a fost scanat încă.</string><string name="coduri">DIAGNOZĂ ECU · %1$d coduri</string><string name="cadru">Cadru înghețat:</string>
   <string name="fara_erori">✓ Nicio eroare</string><string name="mod_lipsa">Mașina nu a răspuns pentru: %1$s (N/A)</string>
@@ -155,4 +155,10 @@
   <string name="t_stabil_i">Cât tremură turația la ralanti (abaterea, în rpm). Sub 40 e liniștit; peste 60 motorul „șchiopătează”: bujii, bobine, clapetă murdară sau suporți de motor.</string>
   <string name="t_incalzire_i">Minute de la pornirea cu motorul rece (sub 50 °C) până la 80 °C. Iarna durează mai mult. Peste 15 minute, mereu, înseamnă de obicei un termostat rămas deschis: consum mai mare și încălzire slabă în habitaclu.</string>
   <string name="cauta_net">Caută pe internet</string><string name="cauta_fara">Nu am găsit un browser pe tabletă</string>
+  <string name="t_clapeta">Clapetă închisă</string>
+  <string name="t_taiere">Injecție tăiată</string>
+  <string name="t_e4">Sarcină E4</string>
+  <string name="t_da">DA</string><string name="t_nu">NU</string>
+  <string name="t_sigur">Toyota</string>
+  <string name="t_e4_kpa">≈ %1$s kPa · probabil</string>
 </resources>
