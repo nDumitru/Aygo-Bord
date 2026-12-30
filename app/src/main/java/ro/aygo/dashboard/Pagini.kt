@@ -55,7 +55,7 @@ class PaginaMotor(c: Context, private val st: Setari) : Pagina(c) {
             val q = if (n == "volt") null else Pid.valueOf(n)
             val na = q != null && Live.neacceptat(q); val stins = n in st.stinse
             a.text = context.numePid(n); a.setTextColor(if (n in alese) Grafic.CULORI[alese.indexOf(n) % 4] else if (na || stins) Cul.STINS else Cul.TEXT)
-            val x = if (q == null) Live.volt else Live.v(q, 20000)
+            val x = if (q == null) Live.volt else Live.afis(q)
             b.text = if (na) "N/A" else if (stins) "OFF" else if (x == null) "—" else Format.nr(x, q?.zecimale ?: 1) + " " + unitate(n)
             b.setTextColor(if (x == null || na || stins) Cul.STINS else Cul.TEXT)
             e.text = q?.let { Live.extreme[it] }?.let { Format.nr(it.first, q.zecimale) + " … " + Format.nr(it.second, q.zecimale) } ?: ""
@@ -157,7 +157,7 @@ class PaginaDiagnoza(c: Context, private val st: Setari) : Pagina(c) {
     }
     private val zi = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT)
     override fun tic() {
-        for ((p, t) in mici) t.text = if (Live.neacceptat(p)) "N/A" else Live.v(p, 20000)?.let { Format.nr(it, p.zecimale) + " " + p.unitate } ?: "—"
+        for ((p, t) in mici) t.text = if (Live.neacceptat(p)) "N/A" else Live.afis(p)?.let { Format.nr(it, p.zecimale) + " " + p.unitate } ?: "—"
         bScan.text = s(if (Live.scaneaza) R.string.scanez else R.string.scaneaza)
         val vede = Live.progres != null
         if ((inel.visibility == VISIBLE) != vede) inel.visibility = if (vede) VISIBLE else GONE

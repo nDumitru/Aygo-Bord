@@ -196,7 +196,7 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
             val v = Live.v(Pid.SPEED, 5000) ?: 0.0; val s100 = Consum.la100(l, v)
             c.scrie(if (s100 != null) "≈ ${Format.nr(minOf(s100, 99.9), 1)} L/100" else "≈ ${Format.nr(l, 1)} L/h", 330f, 276f, 15f, if (l == 0.0) Cul.VERDE else Cul.TEXT, 150f, Paint.Align.RIGHT, true)
         }
-        val av = Live.v(Pid.TIMING, 20000)
+        val av = Live.afis(Pid.TIMING)
         val kb = reg.km
         c.scrie(context.getString(R.string.avans) + ": " + (if (av == null) "—" else Format.nr(av, 1) + "° BTDC") + (kb?.let { "  ·  ≈${it.toLong()} km" } ?: ""), GX, 474f, 14f, if (av == null) Cul.STINS else Cul.TEXT, 240f, Paint.Align.CENTER)
         combustibil(c, reg.litri, reg.kmRamasi())
@@ -205,7 +205,7 @@ class Bord(c: Context, private val st: Setari, private val laRadio: () -> Unit, 
             val x = xc[i % 2]; val y = 8 + (i / 2) * pas + 0f; val n = cas[i]
             if (n == "dtc") { erori(c, x, y, activ); continue }
             val q = if (n == "volt") null else Pid.values().firstOrNull { it.name == n }
-            val v = if (n == "volt") Live.volt else q?.let { Live.v(it, 20000) }
+            val v = if (n == "volt") Live.volt else q?.let { Live.afis(it) }
             val na = q != null && Live.neacceptat(q)
             val rau = v != null && (q == Pid.COOLANT && v >= 105 || (q == Pid.STFT || q == Pid.LTFT) && Math.abs(v) > 15)
             val marg = if (rau) Cul.ROSU else if (q == Pid.COOLANT && v != null) (if (v < 60) Cul.ALB else Cul.VERDE) else Cul.MARG

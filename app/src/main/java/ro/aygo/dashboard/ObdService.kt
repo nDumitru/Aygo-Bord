@@ -128,6 +128,9 @@ class ObdService : Service() {
         val feluri = HashMap(if (obsToyota.isEmpty()) emptyMap() else baza.feluriToyota()); val prima = HashMap<Int, String>()
         // semnalele Toyota aratate pe pagina Motor: E8 la fiecare al doilea ciclu, E4 o data din patru citiri ale lor
         val afis = ToyotaSemnale.deCitit(obsToyota.toSet())
+        // pe linia K (~0,25 s pe intrebare) fiecare tura e turatia, viteza si o singura cerere in plus: ~0,75 s, "in timp real"
+        val plan = Planificator<Any> { k -> when (k) { is Pid -> Planificator.dorit(k); 0xE4 -> Planificator.E4; OBS -> Planificator.OBSERVARE; else -> Planificator.E8 } }
+        fun deObservat() = obsToyota.filter { (numar[it] ?: 0) < OBSERVARI && !((numar[it] ?: 0) >= PE_LOC && (feluri[it] ?: 0) <= 1) }
         while (viu) {
             cereri.poll()?.let { it(e) }
             val stinse = st.stinse
@@ -135,10 +138,19 @@ class ObdService : Service() {
             val medii = tacute.filtru(Pid.values().filter { it.ritm == 2 && it.cod in acc && it.name !in stinse }, t0)
             val lente = tacute.filtru(Pid.values().filter { it.ritm == 3 && it.cod in acc && it.name !in stinse }, t0)
             val l = ArrayList(rapide)
-            repeat(minOf(if (e.can) 3 else 1, medii.size)) { l.add(medii[im++ % medii.size]) }
-            if (lente.isNotEmpty() && (e.can || ciclu % 4 == 0)) l.add(lente[il++ % lente.size])
+            var extra: Any? = null
+            if (e.can) {
+                repeat(minOf(3, medii.size)) { l.add(medii[im++ % medii.size]) }
+                if (lente.isNotEmpty()) l.add(lente[il++ % lente.size])
+            } else {
+                val cand = ArrayList<Any>(medii + lente)
+                if ((Live.v(Pid.RPM, 5000) ?: 0.0) > 0) { cand.addAll(afis); if (deObservat().isNotEmpty()) cand.add(OBS) }
+                extra = plan.alege(t0, cand)
+                if (extra is Pid) l.add(extra)
+            }
             val r = e.citeste(l.distinct())
             val t = SystemClock.elapsedRealtime()
+            extra?.let { plan.facut(it, t) }
             tacute.noteaza(l.filter { it.ritm != 1 }, r.keys, t)
             tacute.sarite(t).let { if (it != sariteInainte) { if (it.isNotEmpty()) jurnal("nu raspund, le sar 5 min: ${it.joinToString { p -> p.name }}"); sariteInainte = it } }
             if (r.isEmpty()) { if (++goale >= 4) throw EcuTace("fara date") } else goale = 0
@@ -156,23 +168,26 @@ class ObdService : Service() {
                 if (x != null) { Live.stare = x; if (y != null && (x.erori != y.erori || x.mil != y.mil)) scaneaza(e) }
             }
             drum.proba()
-            if (afis.isNotEmpty() && ciclu % 2 == 1 && (r[Pid.RPM] ?: 0.0) > 0) {
-                val id = if (afis.size > 1 && ciclu % 8 == 3) afis[1] else afis[0]
+            val toyotaAcum = if (e.can) afis.isNotEmpty() && ciclu % 2 == 1 && (r[Pid.RPM] ?: 0.0) > 0 else extra is Int
+            if (toyotaAcum) {
+                val id = if (extra is Int) extra else if (afis.size > 1 && ciclu % 8 == 3) afis[1] else afis[0]
                 e.blocToyota(id)?.let { b -> val tt = SystemClock.elapsedRealtime(); for ((k, v) in ToyotaSemnale.citeste(id, b)) Live.toyota[k] = Live.V(v, tt) }
             }
-            if (obsToyota.isNotEmpty() && ciclu % 2 == 1 && (r[Pid.RPM] ?: 0.0) > 0) {
-                val de = obsToyota.filter { (numar[it] ?: 0) < OBSERVARI && !((numar[it] ?: 0) >= PE_LOC && (feluri[it] ?: 0) <= 1) }
+            val observAcum = if (e.can) obsToyota.isNotEmpty() && ciclu % 2 == 1 && (r[Pid.RPM] ?: 0.0) > 0 else extra == OBS
+            if (observAcum) {
+                val de = deObservat()
                 // o data din cele care se schimba (acolo e ce merita decodat), o data pe rand din toate cele dorite
                 val vari = de.filter { (feluri[it] ?: 0) >= 2 }; val k = io++
                 if (de.isNotEmpty()) { val id = if (k % 2 == 0 && vari.isNotEmpty()) vari[k / 2 % vari.size] else de[k / 2 % de.size]; e.blocToyota(id)?.let { b ->
                     // langa ea: turatia si viteza de chiar dinainte, presiunea, clapeta si sarcina sau avansul de chiar dupa;
                     // apa, aerul si corectia lunga se schimba incet, merg si din ultimele 10 s
                     val tb = SystemClock.elapsedRealtime()
-                    val dupa = e.citeste(Pereche.insotitori(k, acc).filter { it.name !in stinse })
+                    // pe linia K insotitorii nu se mai cer separat (ar opri turatia): se iau cele proaspete deja citite
+                    val dupa = if (e.can) e.citeste(Pereche.insotitori(k, acc).filter { it.name !in stinse }) else emptyMap()
                     val t2 = SystemClock.elapsedRealtime()
                     for ((p, v) in dupa) Live.valori[p] = Live.V(v, t2)
                     val std = HashMap<String, Double>()
-                    for ((p, v) in Live.valori) if (p.ritm == 3 && tb - v.t <= 10000) std[p.name] = v.v
+                    for ((p, v) in Live.valori) if (tb - v.t <= (if (p.ritm == 3) (if (e.can) 10000 else 90000) else if (e.can) 0 else 4000)) std[p.name] = v.v
                     for ((p, v) in r) std[p.name] = v
                     for ((p, v) in dupa) std[p.name] = v
                     std["AC"] = if (st.ac) 1.0 else 0.0
@@ -263,10 +278,10 @@ class ObdService : Service() {
     private var ultimaAlerta = 0L
     private fun alerte() {
         val t = SystemClock.elapsedRealtime()
-        Live.v(Pid.COOLANT)?.let { if (it >= 108) alerta("cald", text.getString(R.string.al_cald, it.toInt())) }
+        Live.v(Pid.COOLANT, 90000)?.let { if (it >= 108) alerta("cald", text.getString(R.string.al_cald, it.toInt())) }
         val v = Live.volt; val rpm = Live.v(Pid.RPM)
         if (v != null && rpm != null && rpm > 1200 && (v < 13.0 || v > 15.2)) { if (voltRau == 0L) voltRau = t; if (t - voltRau > 15000) alerta("volt", text.getString(R.string.al_volt, Format.nr(v, 1))) } else voltRau = 0
-        val apa = Live.v(Pid.COOLANT)
+        val apa = Live.v(Pid.COOLANT, 90000)
         if (rpm != null && apa != null && rpm > 3500 && apa < 50) { if (rece == 0L) rece = t; if (t - rece > 3000) alerta("rece", text.getString(R.string.al_rece, apa.toInt())) } else rece = 0
         // rezerva si uleiul: estimate, deci se spun rar
         registru.litri?.let { if (ro.aygo.obd.Consum.linii(it) <= 1) alerta("benzina", text.getString(R.string.al_benzina, Format.nr(it, 0), registru.kmRamasi()?.let { k -> Math.round(k).toString() } ?: "?"), 1200000) }
@@ -307,12 +322,12 @@ class ObdService : Service() {
             val v = Live.v(Pid.SPEED, 4000)
             if (v != null) { val x = (v + vUltim) / 2 * dt / 3600; Live.km += x; dkm += x; vUltim = v; vmax = maxOf(vmax ?: 0.0, v) } else vUltim = 0.0
             srpm += rpm; nrpm++
-            Live.v(Pid.COOLANT)?.let { tmax = maxOf(tmax ?: -99.0, it) }
+            Live.v(Pid.COOLANT, 90000)?.let { tmax = maxOf(tmax ?: -99.0, it) }
             val d = debit(rpm); if (d != null) { litri += d * dt; dl += d * dt; cuLitri++ } else fara++
             // consumul pe ecran: corectat cu ce s-a invatat la plinuri, netezit pe cateva secunde
             Live.lph = d?.let { val n = it * 3600 * reg.factor; Live.lph?.let { o -> o * 0.6 + n * 0.4 } ?: n }
             val m = HashMap<Pid, Double>()
-            for (p in Pid.values()) Live.v(p, if (p.ritm == 3) 15000 else 5000)?.let { m[p] = it }
+            for (p in Pid.values()) Live.v(p, if (p.ritm == 3) 90000 else 5000)?.let { m[p] = it }
             val x = Baza.Proba(ceas, Live.volt, m, st.ac, d?.let { it * 3600 }); lot.add(x)
             synchronized(Live.coada) { Live.coada.addLast(x); while (Live.coada.size > 180) Live.coada.removeFirst() }
             if (t - tScris > 10000) { tScris = t; scrie(ceas) }
@@ -321,9 +336,10 @@ class ObdService : Service() {
         private var clapetaRepaus: Double? = null
         /** Litri pe secunda, estimati din aerul consumat (Consum); 0 la frana de motor; null cand masina nu da destule date. */
         private fun debit(rpm: Double): Double? {
-            val cl = Live.v(Pid.THROTTLE, 5000); if (cl != null) clapetaRepaus = minOf(clapetaRepaus ?: cl, cl)
-            val taiata = Consum.taiereInjectie(Live.v(Pid.SPEED, 5000), rpm, cl, clapetaRepaus, Live.v(Pid.O2S1, 5000))
-            return Consum.litriPeOra(rpm, Live.v(Pid.MAF, 5000), Live.v(Pid.MAP, 5000), Live.v(Pid.INTAKE, 30000), Live.v(Pid.STFT), Live.v(Pid.LTFT, 30000), taiata)?.let { it / 3600 }
+            val cl = Live.v(Pid.THROTTLE, 8000); if (cl != null) clapetaRepaus = minOf(clapetaRepaus ?: cl, cl)
+            // injectia taiata o spune direct semnalul Toyota E8 (sigur); fara el, dupa clapeta si sonda
+            val taiata = Live.toyota("T_TAIERE", 4000)?.let { it > 0.5 } ?: Consum.taiereInjectie(Live.v(Pid.SPEED, 5000), rpm, cl, clapetaRepaus, Live.v(Pid.O2S1, 5000))
+            return Consum.litriPeOra(rpm, Live.v(Pid.MAF, 5000), Live.v(Pid.MAP, 5000), Live.v(Pid.INTAKE, 90000), Live.v(Pid.STFT), Live.v(Pid.LTFT, 90000), taiata)?.let { it / 3600 }
         }
         private fun scrie(ceas: Long) {
             if (id == 0L || lot.isEmpty()) return
@@ -387,6 +403,7 @@ class ObdService : Service() {
         }
         /** Cate probe se strang pentru fiecare citire Toyota (~10-15 min de mers fiecare). */
         const val OBSERVARI = 2000
+        private const val OBS = "observare"
         /** Dupa atatea probe identice, o citire Toyota se socoteste fixa si nu se mai cere. */
         const val PE_LOC = 40
         /** Invatarea completa: liniile, comenzile care tac, citirile Toyota si reglajul adaptorului. Numai cu masina pe loc. */

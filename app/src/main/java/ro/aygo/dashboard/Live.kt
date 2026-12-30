@@ -57,6 +57,8 @@ object Live {
     val valori = ConcurrentHashMap<Pid, V>()
     /** Semnalele Toyota citite in mers (ToyotaSemnale: T_CLAPETA, T_TAIERE, T_E4). */
     val toyota = ConcurrentHashMap<String, V>()
+    /** Pentru ecran: turatia si viteza proaspete; celelalte se citesc pe rand, cele lente (apa, aer, corectia lunga) rar. */
+    fun afis(p: Pid): Double? = v(p, when (p.ritm) { 1 -> 5000L; 2 -> 30000L; else -> 90000L })
     fun toyota(n: String, vechime: Long = 20000): Double? = toyota[n]?.takeIf { SystemClock.elapsedRealtime() - it.t < vechime }?.v
     val extreme = ConcurrentHashMap<Pid, Pair<Double, Double>>()
     /** Ultimele 3 minute, pentru graficul live. */

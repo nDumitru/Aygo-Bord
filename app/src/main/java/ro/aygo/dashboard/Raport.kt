@@ -59,7 +59,8 @@ object Raport {
         fun s(i: Int, vararg a: Any) = c.getString(i, *a)
         val na = "N/A"; val b = StringBuilder()
         fun l(n: String, v: String?) { b.append(n).append(": ").append(v ?: na).append('\n') }
-        fun v(p: Pid, t: Long = 30000) = Live.v(p, t)
+        // aceeasi vechime ca lista "Valori citite": temperatura se citeste rar si altfel lipsea din verificari
+        fun v(p: Pid, t: Long = 90000) = Live.v(p, t)
         fun ver(bun: Boolean?, t: String) { b.append(when (bun) { true -> "✓ "; false -> "⚠ "; null -> "—  " }).append(t).append('\n') }
         b.append("AYGO BORD · ").append(SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(Date())).append("\n\n")
 

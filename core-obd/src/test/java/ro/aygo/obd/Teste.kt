@@ -24,6 +24,24 @@ fun main() {
     verifica("e8 scurt", ToyotaSemnale.citeste(0xE8, intArrayOf(0x48)), mapOf("T_CLAPETA" to 1.0))
     verifica("e4", ToyotaSemnale.citeste(0xE4, intArrayOf(23)), mapOf("T_E4" to 23.0))
     verifica("e4 kPa", Math.round(ToyotaSemnale.kpa(23.0)), 38L)
+    run {
+        // Aygo pe linia K: 3 minute de ture de 0,75 s (turatia, viteza + una), cu PID-urile anuntate de masina
+        val pids = listOf(Pid.LOAD, Pid.COOLANT, Pid.STFT, Pid.LTFT, Pid.MAP, Pid.TIMING, Pid.INTAKE, Pid.THROTTLE, Pid.O2S1, Pid.O2S2, Pid.DIST_MIL)
+        val toate: List<Any> = pids + listOf("E8", "E4", "OBS")
+        val pl = Planificator<Any> { k -> when (k) { "E8" -> Planificator.E8; "E4" -> Planificator.E4; "OBS" -> Planificator.OBSERVARE; else -> Planificator.dorit(k as Pid) } }
+        val ultim = HashMap<Any, Long>(); val gol = HashMap<Any, Long>()
+        var t = 0L
+        while (t < 180000) { val k = pl.alege(t, toate)!!; pl.facut(k, t); ultim[k]?.let { if (t > 15000) gol[k] = maxOf(gol[k] ?: 0, t - it) }; ultim[k] = t; t += 750 }
+        println("plan, cel mai lung gol (s): " + gol.entries.joinToString { "${it.key}=${it.value / 1000.0}" })
+        verifica("plan: toate citite", ultim.keys.size, toate.size)
+        verifica("plan: presiune <= 4 s (consum)", gol.getValue(Pid.MAP) <= 4000, true)
+        verifica("plan: clapeta <= 8 s", gol.getValue(Pid.THROTTLE) <= 8000, true)
+        verifica("plan: E8 <= 4 s (injectie taiata)", gol.getValue("E8") <= 4000, true)
+        verifica("plan: corectie scurta < 12 s", gol.getValue(Pid.STFT) < 12000, true)
+        verifica("plan: temperatura < 90 s", gol.getValue(Pid.COOLANT) < 90000, true)
+        verifica("plan: avans < 30 s", gol.getValue(Pid.TIMING) < 30000, true)
+        verifica("plan: necitita intai", Planificator<String> { 1000 }.apply { facut("a", 0) }.alege(100, listOf("a", "b")), "b")
+    }
     verifica("alt id", ToyotaSemnale.citeste(0xE5, intArrayOf(23)), emptyMap<String, Double>())
     verifica("de citit", ToyotaSemnale.deCitit(setOf(0xE4, 0xE5, 0xE8)), listOf(0xE8, 0xE4))
     verifica("de citit fara", ToyotaSemnale.deCitit(setOf(0xE5)), emptyList<Int>())
